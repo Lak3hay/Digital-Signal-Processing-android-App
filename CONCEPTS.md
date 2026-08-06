@@ -1,0 +1,254 @@
+# CONCEPTS.md
+
+> **Every explanation lives here.** Android, Kotlin, Gradle, and DSP concepts get written into this file rather than scattered across chat replies. Written for someone already comfortable with C/C++/Python/MATLAB — so it leans on analogies to those rather than explaining programming itself.
+>
+> Grown as new concepts come up. Skim the table of contents; read what you need.
+
+**Last updated:** 2026-08-06 — seeded with Phase 0 and Phase 1 concepts.
+
+---
+
+## Table of contents
+
+**Toolchain** — [Gradle](#gradle) · [The SDK, API levels, minSdk](#the-sdk-api-levels-and-minsdk) · [adb](#adb) · [Debug vs release](#debug-vs-release-builds)
+**Kotlin** — [vs C++/Python](#kotlin-for-cpython-programmers) · [Arrays and numerics](#arrays-and-numerics)
+**Android** — [Activity lifecycle](#the-activity-lifecycle) · [The main thread rule](#the-main-thread-rule) · [Coroutines and dispatchers](#coroutines-and-dispatchers)
+**Compose** — [Declarative UI](#declarative-ui) · [Recomposition](#recomposition) · [State and hoisting](#state-and-state-hoisting) · [Canvas](#canvas-drawing)
+**Testing** — [Unit vs instrumented](#unit-tests-vs-instrumented-tests)
+**DSP conventions** — [MATLAB vs textbook](#matlab-vs-textbook-conventions) *(fill in as encountered)*
+
+---
+
+## Toolchain
+
+### Gradle
+
+Gradle is the build system — the analogue of `make` or CMake, but it also resolves and downloads dependencies like `pip`.
+
+- `build.gradle.kts` files are the build scripts. There's one at the project root (shared config) and one per module (`app/build.gradle.kts`, where dependencies and SDK versions go).
+- `gradlew.bat` is the **Gradle wrapper** — a small script that downloads and runs the exact Gradle version the project expects. Always use `.\gradlew.bat`, never a globally installed `gradle`. This is why the project builds identically on any machine.
+- The first build is slow (downloading Gradle plus dependencies). Later builds are incremental and fast.
+- Gradle caches everything under `GRADLE_USER_HOME` (default `~/.gradle`). **This cache grows to several GB** — the reason it's on the radar in this project's disk planning.
+
+### The SDK, API levels, and minSdk
+
+Android versions are identified by **API level** (an integer) more often than by marketing name. API 26 = Android 8.0, API 34 = Android 14.
+
+Three numbers appear in `build.gradle.kts`:
+
+| | Meaning |
+|---|---|
+| `minSdk` | Oldest Android version the app will install on. Lower = more devices, but fewer APIs available. |
+| `targetSdk` | Version the app was tested against. Controls opt-in behavior changes. Set to current. |
+| `compileSdk` | Version of the SDK used to compile. Set to current. |
+
+`minSdk` is the one with a real tradeoff. This project sets it from what the test phone actually runs.
+
+### adb
+
+**Android Debug Bridge** — the command-line channel to the device.
+
+```powershell
+adb devices              # list attached devices
+adb logcat -s DspLab     # stream logs, filtered to our tag
+adb install app.apk      # install manually
+adb shell                # shell on the phone
+```
+
+If `adb devices` shows `unauthorized`, the RSA prompt on the phone hasn't been accepted. If the list is empty: USB debugging is off, the cable is charge-only, or the driver is missing.
+
+### Debug vs release builds
+
+Debug builds are signed with an automatic throwaway key, are not optimized, and install over USB — that's the whole development loop. Release builds are optimized, shrunk, and need a real signing key. Only relevant at Phase 3 submission.
+
+---
+
+## Kotlin
+
+### Kotlin for C/Python programmers
+
+The parts that differ from what you know:
+
+```kotlin
+val x = 5            // immutable — like const. Default choice.
+var y = 5            // mutable
+val z: Double = 5.0  // explicit type; usually inferred
+
+fun dft(x: DoubleArray): DoubleArray { ... }   // return type after the signature
+
+// Null safety — enforced by the compiler, not convention
+var a: String  = "hi"   // cannot be null, ever
+var b: String? = null   // nullable; compiler forces you to handle the null case
+b?.length               // safe call — evaluates to null if b is null
+
+// Data classes: constructor, equals, hashCode, toString, copy — all generated
+data class Complex(val re: Double, val im: Double)
+
+// Trailing lambda syntax — reads oddly at first, appears constantly in Compose
+Column { Text("hi") }   // the braces are an argument to Column(), not a block
+```
+
+Two things that trip people up coming from C:
+
+- **No implicit numeric conversion.** `Int` does not silently become `Double`. Write `i.toDouble()`. Annoying for ten minutes, then it prevents a class of bug permanently.
+- **Everything is an expression.** `if`, `when` (Kotlin's `switch`) all return values: `val s = if (n > 0) 1 else -1`.
+
+### Arrays and numerics
+
+Use `DoubleArray`, not `Array<Double>`. The former is a primitive `double[]` on the JVM; the latter is an array of boxed objects — slower and heavier for DSP work.
+
+```kotlin
+val x = DoubleArray(1024)              // zero-filled
+val y = DoubleArray(1024) { i -> sin(i.toDouble()) }   // initialized by lambda
+x.size                                 // not x.length
+```
+
+JVM doubles are IEEE 754 — identical to MATLAB's default `double` and C's `double`. This is why bit-level agreement with MATLAB fixtures is a reasonable expectation, not wishful thinking. `Math.PI`, `sin`, `cos` come from `kotlin.math`.
+
+---
+
+## Android
+
+### The Activity lifecycle
+
+An **Activity** is roughly one screen. Unlike a desktop program with `main()` running start to finish, Android calls into your Activity as the user and OS move it around:
+
+```
+onCreate → onStart → onResume → [running] → onPause → onStop → onDestroy
+```
+
+The consequence that matters: **the OS can destroy and recreate your Activity at any time** — screen rotation is the everyday case. Anything held in a plain variable is lost. This is why Android has explicit state-holding mechanisms rather than just globals, and why the DSP core in this project holds no state that matters across recreation.
+
+### The main thread rule
+
+Android has one **main thread** (also called the UI thread). Two hard rules:
+
+1. **Only the main thread may touch the UI.**
+2. **Blocking the main thread freezes the app.** Block it for ~5 seconds and Android kills the app with an ANR ("Application Not Responding").
+
+A 4096-point naive DFT is O(N²) — roughly 16 million complex operations. **That does not belong on the main thread.** This is the central reason the app uses coroutines.
+
+### Coroutines and dispatchers
+
+Kotlin's answer to "do work off the main thread without callback spaghetti." Closest analogue: Python's `async`/`await`, but with real thread pools underneath.
+
+```kotlin
+lifecycleScope.launch {                  // starts on the main thread
+    val spectrum = withContext(Dispatchers.Default) {
+        fft(signal)                      // runs on a background thread pool
+    }
+    updateChart(spectrum)                // back on the main thread automatically
+}
+```
+
+The dispatchers worth knowing:
+
+| Dispatcher | Use for |
+|---|---|
+| `Dispatchers.Main` | UI updates |
+| `Dispatchers.Default` | CPU-bound work — **all DSP computation** |
+| `Dispatchers.IO` | File and network I/O (many threads, mostly blocked) |
+
+`withContext` switches threads and switches back when the block returns — that's what makes the code read sequentially despite being concurrent.
+
+---
+
+## Compose
+
+### Declarative UI
+
+The older Android approach was imperative: build a view tree, hold references, mutate them (`textView.setText(...)`). Compose is declarative, like React: **you write a function that describes what the UI should look like for a given state, and the framework figures out what to change.**
+
+```kotlin
+@Composable
+fun SpectrumScreen(spectrum: DoubleArray) {
+    Column {
+        Text("Magnitude spectrum")
+        SpectrumPlot(spectrum)
+    }
+}
+```
+
+There is no "update the plot" call anywhere. New data in, the function runs again, the UI matches. Mental shift: *stop thinking about transitions, describe the destination.*
+
+### Recomposition
+
+When state a `@Composable` reads changes, Compose re-runs that function. This is **recomposition**.
+
+Consequences that bite:
+
+- A composable can run **many times per second**, and Compose may skip or reorder calls. **Never do expensive work directly inside a composable** — an FFT there would run on every frame, on the main thread. Compute outside; pass results in.
+- Composables must be **side-effect free**. No file writes, no global mutation.
+
+### State and state hoisting
+
+```kotlin
+var frequency by remember { mutableStateOf(440.0) }
+```
+
+- `mutableStateOf` creates state Compose watches. Assigning to it triggers recomposition of whatever reads it.
+- `remember` makes the value survive recomposition (without it, it resets every time the function re-runs).
+- `rememberSaveable` additionally survives Activity recreation, like rotation.
+
+**State hoisting** is the governing pattern: a composable that owns no state and takes its data plus callbacks as parameters is reusable and testable. Push state up to a common parent; push events down as lambdas.
+
+```kotlin
+@Composable
+fun FrequencySlider(value: Double, onValueChange: (Double) -> Unit)  // stateless, reusable
+```
+
+### Canvas drawing
+
+`Canvas` is the escape hatch to direct 2D drawing — where every plot in this app gets rendered.
+
+```kotlin
+Canvas(modifier = Modifier.fillMaxWidth().height(200.dp)) {
+    // size.width, size.height available here, in pixels
+    drawLine(color = Color.Blue, start = Offset(x0, y0), end = Offset(x1, y1))
+    drawPath(path, color = Color.Red, style = Stroke(width = 2f))
+}
+```
+
+Two coordinate facts that matter for plotting:
+
+- **Y grows downward.** Screen y=0 is the top. Every waveform plot needs a flip: `screenY = height * (1 - (value - min) / (max - min))`.
+- **`dp` vs pixels.** `dp` (density-independent pixels) keeps physical size consistent across screen densities. Inside `Canvas`, `size` is in raw pixels. Use `dp` for layout, pixels for drawing math.
+
+For a spectrum with more points than pixels, decimate before drawing — pushing 4096 line segments into a 1080-pixel-wide canvas wastes time and looks no different.
+
+---
+
+## Testing
+
+### Unit tests vs instrumented tests
+
+| | Unit tests (`src/test/`) | Instrumented (`src/androidTest/`) |
+|---|---|---|
+| Runs on | Your PC's JVM | A real phone or emulator |
+| Speed | Milliseconds | Tens of seconds |
+| Can use `android.*` | No | Yes |
+| Command | `.\gradlew.bat test` | `.\gradlew.bat connectedAndroidTest` |
+
+**This distinction is why the `dsp/` package forbids Android imports.** Pure Kotlin means every DSP kernel is exercised by fast JVM unit tests — no device, no deployment, sub-second feedback. That speed is what makes it realistic to test every kernel properly instead of eyeballing a plot.
+
+MATLAB fixtures load from `src/test/resources/fixtures/`, readable with ordinary JVM file I/O precisely because no Android runtime is involved.
+
+---
+
+## DSP conventions
+
+### MATLAB vs textbook conventions
+
+The traps below are the **first suspects when a fixture comparison fails** — check the convention before debugging the arithmetic. Each gets confirmed and expanded here as it's actually encountered.
+
+**DFT scaling.** MATLAB's `fft` applies **no** normalization; `ifft` applies `1/N`:
+
+$$X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N} \qquad x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]\, e^{+j2\pi kn/N}$$
+
+Other conventions split the factor as $1/\sqrt{N}$ on both sides. Proakis matches MATLAB. **The Kotlin implementation follows MATLAB/Proakis**, so fixtures compare directly with no scaling fudge. A uniform factor-of-N discrepancy always means this, never a bug in the butterfly.
+
+**Frequency normalization in `fir1`.** MATLAB's `fir1(n, Wn)` takes `Wn` normalized so that **`1.0` = Nyquist = fs/2**. So a 1 kHz cutoff at fs = 8 kHz is `Wn = 0.25`, not `0.125`. Three plausible conventions collide here — Hz, rad/sample (`ω = 2πf/fs`, Nyquist at π), and MATLAB's normalized form. A cutoff off by exactly 2× is this.
+
+**Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ by whether the denominator is `N-1` or `N` — a small difference that produces a small, easily-rationalized error. Which one applies depends on the use, so it's asserted per call site rather than picked globally.
+
+*(Further entries added as encountered.)*

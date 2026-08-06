@@ -1,0 +1,232 @@
+# DSP Lab — Android App for EC1305 Digital Signal Processing
+
+> **Living document.** This is the complete record of the project from start to finish — what was decided, why, what was built, what was verified, and what broke. Appended to at the end of every working session. Nothing gets removed.
+
+**Status:** Phase 0 (environment setup) — not yet started
+**Last updated:** 2026-08-06
+
+---
+
+## 1. Overview
+
+DSP Lab is an Android app that turns the EC1305 Digital Signal Processing syllabus into an interactive laboratory. Each syllabus unit becomes a screen where you generate a signal, apply a transform or filter, and see the result immediately.
+
+It exists to serve two goals at once:
+
+1. **A graded course deliverable** — demoable, covering all four course outcomes.
+2. **A learning vehicle** — the fastest way to find out whether you actually understand the DFT is to implement it and have MATLAB disagree with you.
+
+The distinguishing commitment: **every DSP kernel is proven correct against MATLAB, not asserted correct.** No algorithm ships on the strength of "the plot looks right."
+
+---
+
+## 2. Course context
+
+**EC1305 Digital Signal Processing** · 3-0-0 (3 credits) · Prerequisite: EC1203
+
+### Course outcomes
+
+| CO | Description |
+|---|---|
+| CO-1 | Identify, formulate, and solve engineering problems in signal processing |
+| CO-2 | Implement FFT algorithms for computing the DFT |
+| CO-3 | Design and implement FIR and IIR filters |
+| CO-4 | Apply down- and up-sampling in advanced DSP systems |
+
+### Syllabus → app mapping
+
+| Syllabus unit | App screen | CO | Status |
+|---|---|---|---|
+| Review of signals and systems | Signal Generator | CO-1 | Not started |
+| DFT & properties, IDFT, linear filtering via DFT, radix-2 DIT/DIF, Goertzel | DFT/FFT Explorer | CO-2 | Not started |
+| Linear phase FIR, windowing, frequency sampling, zero locations | FIR Designer | CO-3 | Not started |
+| IIR from analog: impulse invariance, bilinear transform, matched z | IIR Designer | CO-3 | Not started |
+| Decimation by D, interpolation by I, rational I/D conversion | Multirate | CO-4 | Not started |
+| DSP processors: TMS C6xxx, Harvard, pipelining, MAC | Processors (reference) | — | Not started |
+
+**Syllabus topics consciously deferred** (tracked in `PLAN.md`, not silently dropped): radix-4 and split-radix FFT, chirp z-transform, quantization effects and limit cycles, lattice structures, filter banks / QMF / subband coding. Radix-2 fully satisfies CO-2; the rest are additive if time allows.
+
+### Texts
+
+1. Proakis & Manolakis, *Digital Signal Processing — Principles, Algorithms & Applications*, PHI 2000
+2. Oppenheim & Schafer, *Discrete Time Signal Processing*, PHI 2000, 2nd ed.
+3. S.K. Mitra, *Digital Signal Processing — A Computer Based Approach*, MGH 2010, 4th ed.
+4. Vaidyanathan, *Multirate Systems and Filter Banks*, Pearson
+5. Schilling & Harris, *Fundamentals of DSP using MATLAB*, Thomson 2010, 2nd ed.
+
+---
+
+## 3. Tech stack, and why
+
+| Choice | Reason |
+|---|---|
+| **Kotlin** | Android's modern default. Concise numeric code, no JNI overhead for these array sizes. |
+| **Jetpack Compose** | `Canvas` is a genuinely good fit for waveform and spectrum drawing — far less boilerplate than the older View system. |
+| **Pure-Kotlin DSP core** | See §5. The single most consequential architectural decision here. |
+| **MATLAB R2025a + Signal Processing Toolbox** | Already installed and course-aligned. Serves as the golden reference oracle. Reachable via MCP. |
+| **Physical phone over USB** | This machine has 7.7 GB RAM and hardware virtualization off — the emulator would be slow *and* cost ~8 GB of scarce disk. A real phone is faster, and it's the only honest way to test Phase 2 microphone audio. |
+
+**Rejected:** C++/NDK for the DSP core. Realistic for production audio, but the JNI build complexity would cost more than it returns on a course project, and it would break the pure-JVM unit testing that makes this project's verification loop fast.
+
+---
+
+## 4. Environment setup
+
+> Filled in with the steps that *actually worked* as Phase 0 proceeds — not the steps that were planned. Where reality differed from the plan, both are recorded.
+
+### Machine
+
+| | |
+|---|---|
+| OS | Windows 11 Home Single Language, build 26200 |
+| CPU | Intel i5-1135G7, 4 cores / 8 threads |
+| RAM | 7.7 GB |
+| Disk at project start | C: 32.3 GB free · D: 13.7 GB free · E: 13.2 GB free |
+| Hardware virtualization | **Off** (`HypervisorPresent: False`) |
+| Pre-installed | Git, Python, MATLAB R2025a (Signal Processing, Wavelet, Curve Fitting, Statistics & ML toolboxes) |
+| Not installed at start | JDK, Android Studio, Android SDK, Gradle, Node |
+
+### The disk constraint
+
+D: has 13.7 GB free against an expected toolchain footprint of 12–15 GB (Studio ~5 GB, SDK ~3 GB, Gradle caches 3–5 GB and growing, build outputs 1–2 GB). **This is the project's top logistical risk.**
+
+Decisions made to fit:
+
+- Physical phone instead of emulator — removes the ~8 GB system image. This is what makes D: viable at all.
+- Exactly one SDK platform and one build-tools version.
+- **Measured escape hatch:** if free space on D: falls below 4 GB, `GRADLE_USER_HOME` moves to `E:\gradle-home` (13.2 GB free, otherwise unused). Triggered by measurement, not preemptively — and recorded here if it fires.
+
+### Installation record
+
+*(To be filled during Phase 0.)*
+
+- Android Studio version: —
+- SDK platform / API level: —
+- Build-tools version: —
+- Phone model & Android version: —
+- Resulting `minSdk`: —
+- Free space on D: after install: —
+- `GRADLE_USER_HOME` relocated? —
+
+---
+
+## 5. Architecture
+
+```
+D:\DSP_Android_App_development_Project\
+├── DEVELOPMENT.md          build commands, invariants, working rules
+├── README.md          this file
+├── PLAN.md            phase checklist
+├── CONCEPTS.md        all Android/Kotlin/DSP explanations
+├── MISTAKES.md        append-only error log
+├── matlab/
+│   └── gen_fixtures.m golden-reference vector generator
+└── DspLab/            Gradle project root
+    └── app/src/
+        ├── main/java/com/lakshay/dsplab/
+        │   ├── dsp/       PURE KOTLIN — zero android.* imports
+        │   ├── ui/charts/   Compose Canvas plots
+        │   ├── ui/screens/  one per syllabus unit
+        │   └── audio/       Phase 2 only
+        └── test/
+            ├── java/...            JVM unit tests
+            └── resources/fixtures/ MATLAB golden vectors
+```
+
+### The load-bearing decision
+
+**The `dsp/` package has zero Android dependencies.**
+
+Consequence: every DSP kernel runs under plain JVM unit tests — milliseconds, no device, no emulator, no deployment cycle. Testing the FFT never requires plugging in a phone.
+
+This is what makes the verification discipline affordable. If checking a filter took a two-minute build-and-deploy, corners would get cut. At sub-second feedback, they don't. If a file in `dsp/` ever needs an `android.*` import, that is a design error, not a reason to add the import.
+
+---
+
+## 6. Building and running
+
+```powershell
+cd D:\DSP_Android_App_development_Project\DspLab
+.\gradlew.bat test                       # JVM unit tests — main development loop
+.\gradlew.bat test --tests "*FftTest*"   # single test class
+.\gradlew.bat assembleDebug              # build APK
+.\gradlew.bat installDebug               # build + install on connected phone
+.\gradlew.bat clean                      # reclaim disk
+
+adb devices                              # confirm phone attached
+adb logcat -s DspLab                     # app logs only
+```
+
+Regenerate MATLAB fixtures by running `matlab/gen_fixtures.m`.
+
+---
+
+## 7. Verification methodology
+
+Correctness claims in this project rest on evidence, not on plots looking plausible. Every DSP kernel goes through the same five steps, **in this order**:
+
+1. **Hand-computable known case, written before the implementation exists.** The 4-point DFT of `[1,0,0,0]` is all ones; an impulse through a filter returns its impulse response. These are verifiable by hand, so they cannot quietly agree with a bug. **The test is run first and observed failing** — a test that passes the moment it's written proves nothing about the code.
+2. **Implement, confirm the test passes.**
+3. **Cross-check against an independent implementation.** The radix-2 FFT is checked against the naive O(N²) DFT. Two implementations written differently that agree is real evidence; one implementation agreeing with itself is not.
+4. **MATLAB golden vector comparison** within a stated tolerance.
+5. **Sweep N and inspect the error.** It must fall toward machine precision. **Error that stays flat as N varies indicates a structural failure, not a tolerance problem.** This check catches bugs the other four miss.
+
+### Fixture conventions
+
+- Filenames encode full scope: `fft_radix2_N-1024_fs-8000_sig-chirp_v1_2026-08-06.json`. A debug run can then never silently overwrite a real result set.
+- Every fixture embeds its own config block — MATLAB version, exact function call, parameters, date. A result without its configuration is not reproducible and is not cited here.
+
+### Known convention traps
+
+Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When a fixture comparison fails, the convention is the first suspect, not the arithmetic.
+
+- MATLAB's `fft` applies no `1/N` scaling; `ifft` applies `1/N`. Textbook conventions vary.
+- `fir1` normalizes frequency so `1.0` means Nyquist (fs/2), not fs.
+- Window functions differ between symmetric and periodic definitions.
+
+### Verification results
+
+*(Filled in as kernels are completed — kernel, fixture, tolerance, max observed error, error-vs-N behavior.)*
+
+| Kernel | Fixture | Tolerance | Max error | Sweep OK? |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+---
+
+## 8. Feature status
+
+| Feature | Phase | Status |
+|---|---|---|
+| Environment + smoke test | 0 | Not started |
+| DSP core kernels | 1A | Not started |
+| MATLAB fixture pipeline | 1B | Not started |
+| Six screens | 1C | Not started |
+| Live microphone | 2 | Not started *(pre-agreed cut line)* |
+| Submission polish | 3 | Not started |
+
+---
+
+## 9. Changelog
+
+### 2026-08-06 — Project initiation
+
+**Built:**
+- Project documentation foundation: `DEVELOPMENT.md`, `README.md`, `PLAN.md`, `CONCEPTS.md`, `MISTAKES.md`.
+
+**Decided:**
+- Staged scope — Phase 1 deterministic visualizer, Phase 2 live microphone, with Phase 2 as the explicit cut line if the deadline tightens.
+- Kotlin + Jetpack Compose; NDK/C++ rejected as disproportionate for a course project.
+- Physical phone over USB rather than emulator, driven by 7.7 GB RAM, virtualization being off, and scarce disk.
+- MATLAB as golden-reference oracle, confirmed available with Signal Processing Toolbox.
+- Pure-Kotlin `dsp/` package with zero Android imports — the decision that makes fast verification possible.
+- Android Studio + SDK to be installed on D: per preference, with a measured fallback to E: for the Gradle cache if space runs short.
+
+**Verified:**
+- No Android toolchain present (no JDK, Studio, SDK, Gradle). Git and Python present.
+- MATLAB R2025a with Signal Processing Toolbox 25.1 confirmed via MCP.
+- Machine specs and free disk space measured and recorded in §4.
+
+**Open:**
+- Phase 0 is blocked on the Android Studio install, which needs a GUI installer.
+- Phone's Android version still unknown; sets final `minSdk`.

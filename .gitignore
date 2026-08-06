@@ -1,0 +1,40 @@
+# Gradle / build
+.gradle/
+build/
+DspLab/build/
+DspLab/app/build/
+DspLab/local.properties
+captures/
+.cxx/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.hprof
+
+# Signing — never commit keys
+*.jks
+*.keystore
+keystore.properties
+
+# APKs and build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# MATLAB
+*.asv
+*.mex*
+slprj/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+
+# NOTE: MATLAB golden-reference fixtures under
+# DspLab/app/src/test/resources/fixtures/ ARE tracked on purpose.
+# They are the verification evidence — regenerating them must be a
+# visible, reviewable change, never a silent one.
