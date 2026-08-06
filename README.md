@@ -2,7 +2,7 @@
 
 > **Living document.** This is the complete record of the project from start to finish — what was decided, why, what was built, what was verified, and what broke. Appended to at the end of every working session. Nothing gets removed.
 
-**Status:** Phase 0 (environment setup) — not yet started
+**Status:** Phase 0 complete — toolchain verified end to end on hardware. Phase 1A (DSP core) next.
 **Last updated:** 2026-08-06
 
 ---
@@ -242,7 +242,7 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 
 | Feature | Phase | Status |
 |---|---|---|
-| Environment + smoke test | 0 | **Build side done** — `test` green, APK builds. On-device launch blocked on adb authorization. |
+| Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
 | DSP core kernels | 1A | Not started |
 | MATLAB fixture pipeline | 1B | Not started |
 | Six screens | 1C | Not started |
@@ -316,3 +316,16 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 - Fix is a phone-side toggle (**Install via USB**), documented in §4.
 
 **Disk:** D: 15.5 GB free after the full toolchain plus a build. `~/.gradle` on C: is 0.86 GB. No relocation needed.
+
+### 2026-08-06 (final) — PHASE 0 COMPLETE
+
+**Verified end to end on hardware:**
+- `Install via USB` enabled on the phone; `installDebug` → **BUILD SUCCESSFUL, installed on 1 device**.
+- App launched via `am start` and confirmed as `topResumedActivity` (pid 12327) — not merely installed, but *running in the foreground*.
+- Compose renders correctly on the device. Evidence: `docs/screenshots/phase0-smoke_device-2406ERN9CI_android-15_api-35_2026-08-06.png`
+
+**The Phase 0 gate is met.** Kotlin compiles → JVM tests run → APK builds → installs → runs on a real phone. Every link in that chain is now demonstrated rather than assumed, which is what Phase 1A depends on: from here, a DSP kernel can be written, tested in milliseconds on the JVM, and shipped to the phone without any unknown in between.
+
+**Minor note:** capturing the screenshot via PowerShell's `>` redirection corrupted the PNG (BOM prepended, bytes mangled). `adb pull` is the correct route for binary data off the device. Logged in `MISTAKES.md`.
+
+**Next:** Phase 1A begins with `Complex.kt` and `Dft.kt` — starting from the hand-computable 4-point DFT of `[1,0,0,0]` → all ones, written and observed failing before any implementation exists.

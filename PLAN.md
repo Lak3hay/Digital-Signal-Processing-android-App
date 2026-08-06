@@ -18,23 +18,23 @@ Blocked on you for the GUI/hardware steps; I handle the rest.
 - [x] **0.2** SDK at `D:\Android\Sdk` — platform android-37.0, build-tools 36.0.0, platform-tools installed.
       *Note:* no system images (the ~8 GB item) — good. But a 1.01 GB `emulator` package came along with Studio's default wizard; `cmdline-tools` was not installed. Neither blocks anything.
 - [x] **0.3** USB debugging enabled, RSA prompt accepted. Device: **Xiaomi 2406ERN9CI, Android 15, API 35, arm64-v8a**.
-- [!] **0.3b** **Enable "Install via USB"** in Developer options *(new — Xiaomi-specific, not in the original plan)*
-      Installs are refused with `INSTALL_FAILED_USER_RESTRICTED`. Confirmed device policy: plain `adb install` fails identically, so it is not a Gradle problem.
-      *Path:* Settings → Additional settings → Developer options → **Install via USB** (also enable **USB debugging (Security settings)** if present). Xiaomi may require a signed-in Mi account and an active internet connection to toggle these.
-      *Done when:* `adb install` succeeds.
+- [x] **0.3b** **"Install via USB"** enabled in Developer options *(Xiaomi-specific; not in the original plan)*
+      Was failing with `INSTALL_FAILED_USER_RESTRICTED` until toggled.
 
 ### My steps
 
 - [x] **0.4** Phone reads as `device`. API 35 ≥ `minSdk` 26 — confirmed compatible.
 - [x] **0.5** `git init` + Android/Gradle `.gitignore`, initial commit *(`03c762e`)*
-- [x] **0.6** **Disk gate** — measure free space on D: *(baseline done 2026-08-06: D: 20.52 GB free)*
-      *Re-check after 0.2.* If < 4 GB → relocate `GRADLE_USER_HOME` to `C:\gradle-home` (30.9 GB free), note the deviation in `README.md`. **E: is no longer a fallback — 6.3 GB.**
+- [x] **0.6** **Disk gate** — D: was 20.52 GB free before install, **15.5 GB after** the full toolchain plus a build. No relocation needed.
+      `GRADLE_USER_HOME` left at its C: default (`~/.gradle`, 0.86 GB), which keeps the growing cache off D: entirely. Re-check if D: ever drops below 4 GB. **E: is not a fallback — 6.3 GB.**
 - [x] **0.7** `JAVA_HOME` → `D:\Android\AndroidStudio\jbr` (JDK 25.0.2), set at user scope via `setx`
 - [x] **0.8** Gradle project scaffolded at `DspLab/` by hand — AGP 9.3.1, Kotlin 2.4.10, Compose BOM 2026.06.01, Gradle 9.7.0
       *Done:* `.\gradlew.bat test` **BUILD SUCCESSFUL**, `assembleDebug` produces an 11.1 MB APK.
-- [~] **0.9** **PHASE GATE — smoke test.**
-      *Done:* `.\gradlew.bat test` green · `assembleDebug` → 11.1 MB APK · phone authorized and identified.
-      **Remaining:** `installDebug` + app visibly running on the phone — **blocked by 0.3b only.**
+- [x] **0.9** **PHASE GATE — smoke test. PASSED 2026-08-06.**
+      `.\gradlew.bat test` green · `assembleDebug` → 11.1 MB APK · `installDebug` succeeded · app launched and confirmed as `topResumedActivity`, Compose rendering correctly on the phone.
+      Evidence: `docs/screenshots/phase0-smoke_device-2406ERN9CI_android-15_api-35_2026-08-06.png`
+
+**PHASE 0 COMPLETE.** The toolchain is proven end to end: Kotlin compiles, JVM tests run, the APK builds, installs, and runs on real hardware. Phase 1A can begin.
 
 ---
 
