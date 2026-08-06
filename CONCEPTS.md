@@ -27,8 +27,24 @@ Gradle is the build system — the analogue of `make` or CMake, but it also reso
 
 - `build.gradle.kts` files are the build scripts. There's one at the project root (shared config) and one per module (`app/build.gradle.kts`, where dependencies and SDK versions go).
 - `gradlew.bat` is the **Gradle wrapper** — a small script that downloads and runs the exact Gradle version the project expects. Always use `.\gradlew.bat`, never a globally installed `gradle`. This is why the project builds identically on any machine.
+  - The wrapper is four files: `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar` (the ~46 KB bootstrapper), and `gradle-wrapper.properties` (which Gradle version, from where).
+  - `gradle-wrapper.properties` here points at a **local** `file://` distribution rather than the usual HTTPS URL, because GitHub is unreachable from the JVM on this machine. `README.md` §4 has the full diagnosis. `distributionSha256Sum` still enforces integrity.
+  - The `wrapper` task needs a `settings.gradle.kts` to exist first — Gradle refuses to run any task in a directory that isn't already a Gradle build. Chicken-and-egg: write the build files, *then* generate the wrapper.
 - The first build is slow (downloading Gradle plus dependencies). Later builds are incremental and fast.
 - Gradle caches everything under `GRADLE_USER_HOME` (default `~/.gradle`). **This cache grows to several GB** — the reason it's on the radar in this project's disk planning.
+
+### AGP 9 has built-in Kotlin support
+
+Until AGP 8.x, an Android Kotlin project applied two plugins: `com.android.application` **and** `org.jetbrains.kotlin.android`. **From AGP 9.0 onward the Kotlin plugin is built in, and applying it separately is a hard error**, not a warning:
+
+```
+The 'org.jetbrains.kotlin.android' plugin is no longer required for Kotlin
+support since AGP 9.0.
+```
+
+So `app/build.gradle.kts` applies only `com.android.application` plus the Compose compiler plugin (`org.jetbrains.kotlin.plugin.compose`, still separate). Almost every tutorial online predates this and will show the old two-plugin form.
+
+Related: since Kotlin 2.0, Compose needs its own compiler plugin — the old `composeOptions { kotlinCompilerExtensionVersion }` block is gone.
 
 ### The SDK, API levels, and minSdk
 

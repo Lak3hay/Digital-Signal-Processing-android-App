@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose does its own theming (MaterialTheme). This platform theme just
+         gives the Activity a sane window background with no action bar, and
+         avoids pulling in the AppCompat/Material XML dependency. -->
+    <style name="Theme.DspLab" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

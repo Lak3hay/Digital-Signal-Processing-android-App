@@ -14,28 +14,25 @@ Blocked on you for the GUI/hardware steps; I handle the rest.
 
 ### Your steps
 
-- [ ] **0.1** Download Android Studio, install to `D:\Android\AndroidStudio`
-      *Done when:* Studio launches.
-- [ ] **0.2** In SDK Manager set SDK path to `D:\Android\Sdk`. Install **only** SDK Platform (matching phone), Platform-Tools, Build-Tools, Command-line Tools.
-      **Uncheck every system image / emulator component.**
-      *Done when:* `D:\Android\Sdk\platform-tools\adb.exe` exists.
-- [ ] **0.3** Phone: Settings → About → tap Build Number 7× → Developer Options → enable USB Debugging. Plug in, accept the RSA prompt.
-      *Done when:* phone shows the "USB debugging connected" notification.
+- [x] **0.1** Download Android Studio, install to `D:\Android\AndroidStudio` *(build AI-261.26222.65.2613.15948027)*
+- [x] **0.2** SDK at `D:\Android\Sdk` — platform android-37.0, build-tools 36.0.0, platform-tools installed.
+      *Note:* no system images (the ~8 GB item) — good. But a 1.01 GB `emulator` package came along with Studio's default wizard; `cmdline-tools` was not installed. Neither blocks anything.
+- [~] **0.3** USB debugging enabled and phone attached — **but `adb devices` still reports `unauthorized`**.
+      *Blocked on:* tapping **Allow** on the phone's "Allow USB debugging?" dialog (tick "Always allow from this computer").
 
 ### My steps
 
-- [ ] **0.4** Confirm `adb devices` lists the phone; read its API level → fix `minSdk`
-      *Done when:* device shows as `device` (not `unauthorized`), API level recorded in `README.md`.
-- [ ] **0.5** `git init` + Android/Gradle `.gitignore`, initial commit
-      *Done when:* `git status` clean, `git log` has one commit.
+- [!] **0.4** Confirm `adb devices` lists the phone; read its API level → fix `minSdk`
+      **Blocked by 0.3.** `minSdk` provisionally set to 26; must confirm the phone is API ≥ 26.
+- [x] **0.5** `git init` + Android/Gradle `.gitignore`, initial commit *(`03c762e`)*
 - [x] **0.6** **Disk gate** — measure free space on D: *(baseline done 2026-08-06: D: 20.52 GB free)*
       *Re-check after 0.2.* If < 4 GB → relocate `GRADLE_USER_HOME` to `C:\gradle-home` (30.9 GB free), note the deviation in `README.md`. **E: is no longer a fallback — 6.3 GB.**
-- [ ] **0.7** Point `JAVA_HOME` at Studio's bundled JBR so `gradlew.bat` works from this terminal
-      *Done when:* `java -version` succeeds in a fresh shell.
-- [ ] **0.8** Create the Gradle project at `DspLab/` (Kotlin + Compose, Empty Activity)
-      *Done when:* `.\gradlew.bat tasks` succeeds.
-- [ ] **0.9** **PHASE GATE — smoke test.** Stock "Hello DSP" Compose app builds and launches on the physical phone
-      *Done when:* `.\gradlew.bat installDebug` succeeds **and** the app is visibly running on the phone, **and** `.\gradlew.bat test` runs green on an empty test.
+- [x] **0.7** `JAVA_HOME` → `D:\Android\AndroidStudio\jbr` (JDK 25.0.2), set at user scope via `setx`
+- [x] **0.8** Gradle project scaffolded at `DspLab/` by hand — AGP 9.3.1, Kotlin 2.4.10, Compose BOM 2026.06.01, Gradle 9.7.0
+      *Done:* `.\gradlew.bat test` **BUILD SUCCESSFUL**, `assembleDebug` produces an 11.1 MB APK.
+- [~] **0.9** **PHASE GATE — smoke test.**
+      *Done:* `.\gradlew.bat test` green · APK builds.
+      **Remaining:** `installDebug` + app visibly running on the phone — blocked by 0.3.
 
 ---
 

@@ -103,15 +103,46 @@ Decisions made to fit:
 
 ### Installation record
 
-*(To be filled during Phase 0.)*
+| Item | Value |
+|---|---|
+| Android Studio | `AI-261.26222.65.2613.15948027`, at `D:\Android\AndroidStudio` |
+| Bundled JDK (JBR) | 25.0.2 — `JAVA_HOME` set to `D:\Android\AndroidStudio\jbr` (user scope) |
+| SDK | `D:\Android\Sdk` — platform `android-37.0`, build-tools `36.0.0`, platform-tools |
+| Gradle | 9.7.0 (wrapper) |
+| AGP | 9.3.1 |
+| Kotlin | 2.4.10 |
+| Compose BOM | 2026.06.01 |
+| `compileSdk` / `targetSdk` | 37 |
+| `minSdk` | 26 *(provisional — confirm the phone is API ≥ 26)* |
+| Phone model & Android version | *pending — adb still reports `unauthorized`* |
+| Free on D: after install | 15.5 GB |
+| `GRADLE_USER_HOME` | **Not relocated.** Left at the default `C:\Users\lakshay\.gradle` (0.86 GB so far), which keeps the growing cache off D: entirely. |
 
-- Android Studio version: —
-- SDK platform / API level: —
-- Build-tools version: —
-- Phone model & Android version: —
-- Resulting `minSdk`: —
-- Free space on D: after install: —
-- `GRADLE_USER_HOME` relocated? —
+**No system images installed** — the ~8 GB item was successfully avoided. A 1.01 GB `emulator` package was pulled in by Studio's default wizard and is unused; `cmdline-tools` was not installed (not needed, Studio's SDK Manager covers it).
+
+Dependency versions were **resolved from Google Maven and Maven Central at setup time**, not guessed, which sidestepped the AGP↔Kotlin↔Compose↔Gradle compatibility matrix entirely.
+
+### Environment quirk: GitHub is unreachable from the JVM
+
+`.\gradlew.bat` initially could not fetch its own Gradle distribution. Diagnosis, in order:
+
+1. PowerShell downloaded the distribution zip fine — so "the network works" was true but **misleading**.
+2. The JVM stack trace failed inside `followRedirect`. `services.gradle.org` issues a 307 to `https://github.com/gradle/gradle-distributions/releases/...`.
+3. A direct per-host probe **run on the JVM itself** settled it:
+
+| Host | JVM reachability |
+|---|---|
+| `dl.google.com` | OK (200) |
+| `repo1.maven.org` | OK (200) |
+| `plugins.gradle.org` | OK (200) |
+| `services.gradle.org` | OK (200) |
+| `github.com` | **Connect timed out** |
+
+Only GitHub fails, and no system proxy is configured. **Dependency resolution is therefore unaffected** — every repository Gradle needs at build time is reachable. Only the one-time distribution download was broken.
+
+**Resolution:** the distribution was downloaded via PowerShell, **SHA-256 verified against Gradle's published checksum** (`84fbba45…73ae`), and staged at `D:\Android\gradle-dists\`. `gradle-wrapper.properties` points there via a `file://` URL and records `distributionSha256Sum`, so integrity is still enforced. The canonical HTTPS URL is kept in a comment for any machine with working GitHub access.
+
+**Consequence to remember:** anything that resolves through GitHub — some Gradle plugins, JitPack dependencies — will fail on this machine. Prefer Maven Central and Google Maven.
 
 ---
 
@@ -203,7 +234,7 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 
 | Feature | Phase | Status |
 |---|---|---|
-| Environment + smoke test | 0 | Not started |
+| Environment + smoke test | 0 | **Build side done** — `test` green, APK builds. On-device launch blocked on adb authorization. |
 | DSP core kernels | 1A | Not started |
 | MATLAB fixture pipeline | 1B | Not started |
 | Six screens | 1C | Not started |
@@ -243,3 +274,26 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 **Open:**
 - Phase 0 is blocked on the Android Studio install, which needs a GUI installer.
 - Phone's Android version still unknown; sets final `minSdk`.
+
+### 2026-08-06 (later) — Toolchain installed, project scaffolded, first build green
+
+**Built:**
+- `DspLab/` Gradle project scaffolded by hand: AGP 9.3.1, Kotlin 2.4.10, Compose BOM 2026.06.01, Gradle 9.7.0, `compileSdk` 37, `minSdk` 26.
+- Version catalog at `DspLab/gradle/libs.versions.toml`.
+- `MainActivity.kt` — Phase 0 Compose smoke screen.
+- `HarnessSmokeTest.kt` — proves the JVM test harness runs (and *only* that; noted in the file itself, since a test that passes on first write is not evidence about code).
+
+**Verified:**
+- `.\gradlew.bat test` → **BUILD SUCCESSFUL**, both tests pass.
+- `.\gradlew.bat assembleDebug` → 11.1 MB debug APK.
+- Gradle distribution SHA-256 matched Gradle's published checksum before being staged locally.
+- All dependency repositories reachable from the JVM (probed per host).
+
+**Negative results / problems hit:**
+- **Phone still `unauthorized`** — the on-device "Allow USB debugging?" prompt has not been accepted, so `installDebug` has never run and the Phase 0 gate is **not** met. The build half is done; the on-device half is not.
+- GitHub unreachable from the JVM; worked around and documented in §4.
+- `org.jetbrains.kotlin.android` rejected under AGP 9 — removed.
+- Three entries added to `MISTAKES.md`, including a false "checksum MISMATCH" caused by comparing against an unparsed value.
+
+**Decided:**
+- `GRADLE_USER_HOME` left at its C: default rather than moved to D:. The cache grows, and keeping it on C: (30.9 GB free) protects the tight drive. This supersedes the plan's D:-relocation assumption.
