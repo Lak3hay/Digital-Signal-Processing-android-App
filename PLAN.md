@@ -17,13 +17,15 @@ Blocked on you for the GUI/hardware steps; I handle the rest.
 - [x] **0.1** Download Android Studio, install to `D:\Android\AndroidStudio` *(build AI-261.26222.65.2613.15948027)*
 - [x] **0.2** SDK at `D:\Android\Sdk` — platform android-37.0, build-tools 36.0.0, platform-tools installed.
       *Note:* no system images (the ~8 GB item) — good. But a 1.01 GB `emulator` package came along with Studio's default wizard; `cmdline-tools` was not installed. Neither blocks anything.
-- [~] **0.3** USB debugging enabled and phone attached — **but `adb devices` still reports `unauthorized`**.
-      *Blocked on:* tapping **Allow** on the phone's "Allow USB debugging?" dialog (tick "Always allow from this computer").
+- [x] **0.3** USB debugging enabled, RSA prompt accepted. Device: **Xiaomi 2406ERN9CI, Android 15, API 35, arm64-v8a**.
+- [!] **0.3b** **Enable "Install via USB"** in Developer options *(new — Xiaomi-specific, not in the original plan)*
+      Installs are refused with `INSTALL_FAILED_USER_RESTRICTED`. Confirmed device policy: plain `adb install` fails identically, so it is not a Gradle problem.
+      *Path:* Settings → Additional settings → Developer options → **Install via USB** (also enable **USB debugging (Security settings)** if present). Xiaomi may require a signed-in Mi account and an active internet connection to toggle these.
+      *Done when:* `adb install` succeeds.
 
 ### My steps
 
-- [!] **0.4** Confirm `adb devices` lists the phone; read its API level → fix `minSdk`
-      **Blocked by 0.3.** `minSdk` provisionally set to 26; must confirm the phone is API ≥ 26.
+- [x] **0.4** Phone reads as `device`. API 35 ≥ `minSdk` 26 — confirmed compatible.
 - [x] **0.5** `git init` + Android/Gradle `.gitignore`, initial commit *(`03c762e`)*
 - [x] **0.6** **Disk gate** — measure free space on D: *(baseline done 2026-08-06: D: 20.52 GB free)*
       *Re-check after 0.2.* If < 4 GB → relocate `GRADLE_USER_HOME` to `C:\gradle-home` (30.9 GB free), note the deviation in `README.md`. **E: is no longer a fallback — 6.3 GB.**
@@ -31,8 +33,8 @@ Blocked on you for the GUI/hardware steps; I handle the rest.
 - [x] **0.8** Gradle project scaffolded at `DspLab/` by hand — AGP 9.3.1, Kotlin 2.4.10, Compose BOM 2026.06.01, Gradle 9.7.0
       *Done:* `.\gradlew.bat test` **BUILD SUCCESSFUL**, `assembleDebug` produces an 11.1 MB APK.
 - [~] **0.9** **PHASE GATE — smoke test.**
-      *Done:* `.\gradlew.bat test` green · APK builds.
-      **Remaining:** `installDebug` + app visibly running on the phone — blocked by 0.3.
+      *Done:* `.\gradlew.bat test` green · `assembleDebug` → 11.1 MB APK · phone authorized and identified.
+      **Remaining:** `installDebug` + app visibly running on the phone — **blocked by 0.3b only.**
 
 ---
 

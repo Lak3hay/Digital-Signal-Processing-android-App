@@ -113,8 +113,8 @@ Decisions made to fit:
 | Kotlin | 2.4.10 |
 | Compose BOM | 2026.06.01 |
 | `compileSdk` / `targetSdk` | 37 |
-| `minSdk` | 26 *(provisional — confirm the phone is API ≥ 26)* |
-| Phone model & Android version | *pending — adb still reports `unauthorized`* |
+| `minSdk` | 26 — confirmed compatible (phone is API 35) |
+| Test phone | **Xiaomi 2406ERN9CI**, Android 15, API 35, arm64-v8a |
 | Free on D: after install | 15.5 GB |
 | `GRADLE_USER_HOME` | **Not relocated.** Left at the default `C:\Users\lakshay\.gradle` (0.86 GB so far), which keeps the growing cache off D: entirely. |
 
@@ -143,6 +143,14 @@ Only GitHub fails, and no system proxy is configured. **Dependency resolution is
 **Resolution:** the distribution was downloaded via PowerShell, **SHA-256 verified against Gradle's published checksum** (`84fbba45…73ae`), and staged at `D:\Android\gradle-dists\`. `gradle-wrapper.properties` points there via a `file://` URL and records `distributionSha256Sum`, so integrity is still enforced. The canonical HTTPS URL is kept in a comment for any machine with working GitHub access.
 
 **Consequence to remember:** anything that resolves through GitHub — some Gradle plugins, JitPack dependencies — will fail on this machine. Prefer Maven Central and Google Maven.
+
+### Environment quirk: Xiaomi blocks USB installs by default
+
+`installDebug` fails with `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. Plain `adb install` fails identically, which rules out Gradle and AGP — it is a HyperOS/MIUI device policy.
+
+**Fix:** Settings → Additional settings → Developer options → enable **Install via USB** (and **USB debugging (Security settings)** where present). Xiaomi often gates these behind a signed-in Mi account and an active internet connection.
+
+Worth knowing that `install_non_market_apps` reads `1` and `adb_install_needs_confirmation` reads `null` — neither reflects this restriction, so those settings are not a useful diagnostic here.
 
 ---
 
@@ -297,3 +305,14 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 
 **Decided:**
 - `GRADLE_USER_HOME` left at its C: default rather than moved to D:. The cache grows, and keeping it on C: (30.9 GB free) protects the tight drive. This supersedes the plan's D:-relocation assumption.
+
+### 2026-08-06 (end of session) — Phone identified; Phase 0 gate one step short
+
+**Verified:**
+- Phone authorized: **Xiaomi 2406ERN9CI, Android 15, API 35, arm64-v8a**. API 35 ≥ `minSdk` 26, so the provisional `minSdk` stands unchanged.
+
+**Negative result — the Phase 0 gate is NOT met:**
+- `installDebug` fails with `INSTALL_FAILED_USER_RESTRICTED`. Plain `adb install` fails the same way, which isolates it to Xiaomi device policy rather than the build. **Everything upstream of installation works**: dependencies resolve, Kotlin compiles, tests pass, the APK builds and is signed. The app has still never run on hardware, so the toolchain is not yet proven end to end.
+- Fix is a phone-side toggle (**Install via USB**), documented in §4.
+
+**Disk:** D: 15.5 GB free after the full toolchain plus a build. `~/.gradle` on C: is 0.86 GB. No relocation needed.
