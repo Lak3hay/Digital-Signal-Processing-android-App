@@ -28,8 +28,8 @@ Blocked on you for the GUI/hardware steps; I handle the rest.
       *Done when:* device shows as `device` (not `unauthorized`), API level recorded in `README.md`.
 - [ ] **0.5** `git init` + Android/Gradle `.gitignore`, initial commit
       *Done when:* `git status` clean, `git log` has one commit.
-- [ ] **0.6** **Disk gate** — measure free space on D:
-      *Done when:* measured and recorded. If < 4 GB → relocate `GRADLE_USER_HOME` to `E:\gradle-home`, note the deviation in `README.md`.
+- [x] **0.6** **Disk gate** — measure free space on D: *(baseline done 2026-08-06: D: 20.52 GB free)*
+      *Re-check after 0.2.* If < 4 GB → relocate `GRADLE_USER_HOME` to `C:\gradle-home` (30.9 GB free), note the deviation in `README.md`. **E: is no longer a fallback — 6.3 GB.**
 - [ ] **0.7** Point `JAVA_HOME` at Studio's bundled JBR so `gradlew.bat` works from this terminal
       *Done when:* `java -version` succeeds in a fresh shell.
 - [ ] **0.8** Create the Gradle project at `DspLab/` (Kotlin + Compose, Empty Activity)

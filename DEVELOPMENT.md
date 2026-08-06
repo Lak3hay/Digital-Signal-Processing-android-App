@@ -83,7 +83,9 @@ Distilled from the user's universal working rules. Section numbers refer to that
 
 ### Disk (project-specific, non-negotiable)
 
-D: is tight. Before installing SDK components or adding dependencies, check free space. **Never install emulator or system-image SDK components.** If free space on D: drops below 4 GB, relocate `GRADLE_USER_HOME` to `E:\gradle-home` and record the change in `README.md`.
+Before installing SDK components or adding dependencies, check free space on D:. **Never install emulator or system-image SDK components** — they cost ~8 GB and this project tests on a physical phone.
+
+As of 2026-08-06: D: 20.5 GB free (workable), C: 30.9 GB, **E: only 6.3 GB — not a viable fallback**. If D: drops below 4 GB, relocate `GRADLE_USER_HOME` to `C:\gradle-home` and record it in `README.md`.
 
 ## Documentation upkeep
 

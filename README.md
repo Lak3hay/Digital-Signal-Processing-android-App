@@ -81,20 +81,25 @@ The distinguishing commitment: **every DSP kernel is proven correct against MATL
 | OS | Windows 11 Home Single Language, build 26200 |
 | CPU | Intel i5-1135G7, 4 cores / 8 threads |
 | RAM | 7.7 GB |
-| Disk at project start | C: 32.3 GB free · D: 13.7 GB free · E: 13.2 GB free |
+| Disk (measured 2026-08-06, end of session) | C: 30.9 GB free · **D: 20.5 GB free** · E: 6.3 GB free |
 | Hardware virtualization | **Off** (`HypervisorPresent: False`) |
 | Pre-installed | Git, Python, MATLAB R2025a (Signal Processing, Wavelet, Curve Fitting, Statistics & ML toolboxes) |
 | Not installed at start | JDK, Android Studio, Android SDK, Gradle, Node |
 
 ### The disk constraint
 
-D: has 13.7 GB free against an expected toolchain footprint of 12–15 GB (Studio ~5 GB, SDK ~3 GB, Gradle caches 3–5 GB and growing, build outputs 1–2 GB). **This is the project's top logistical risk.**
+Expected toolchain footprint is 12–15 GB: Studio ~5 GB, SDK ~3 GB, Gradle caches 3–5 GB and growing, build outputs 1–2 GB.
+
+**This was the project's top logistical risk at the start of the session and has since eased.** D: measured 13.7 GB free when planning began — knife-edge against that footprint. By the end of the session it measured **20.5 GB free** (confirmed by two independent methods), with E: correspondingly down from 13.2 GB to 6.3 GB. Roughly 7 GB was relocated from D: to E: mid-session.
+
+Net effect: **D: is now comfortable, but the originally planned E: fallback is gone.**
 
 Decisions made to fit:
 
-- Physical phone instead of emulator — removes the ~8 GB system image. This is what makes D: viable at all.
+- Physical phone instead of emulator — removes the ~8 GB system image. This remains the single largest saving and is not revisited.
 - Exactly one SDK platform and one build-tools version.
-- **Measured escape hatch:** if free space on D: falls below 4 GB, `GRADLE_USER_HOME` moves to `E:\gradle-home` (13.2 GB free, otherwise unused). Triggered by measurement, not preemptively — and recorded here if it fires.
+- **Measured escape hatch:** if free space on D: falls below 4 GB, `GRADLE_USER_HOME` moves to `C:\gradle-home` (30.9 GB free). Triggered by measurement, not preemptively — and recorded here if it fires.
+- **E: is no longer a fallback target** at 6.3 GB free.
 
 ### Installation record
 
@@ -222,10 +227,18 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 - Pure-Kotlin `dsp/` package with zero Android imports — the decision that makes fast verification possible.
 - Android Studio + SDK to be installed on D: per preference, with a measured fallback to E: for the Gradle cache if space runs short.
 
+**Completed from Phase 0:**
+- 0.5 — `git init` on `main`, Android/Gradle `.gitignore`, initial commit `03c762e`.
+- 0.6 — disk baseline measured.
+
 **Verified:**
 - No Android toolchain present (no JDK, Studio, SDK, Gradle). Git and Python present.
 - MATLAB R2025a with Signal Processing Toolbox 25.1 confirmed via MCP.
 - Machine specs and free disk space measured and recorded in §4.
+- Free space cross-checked with two independent methods (`Win32_LogicalDisk` and `Get-PSDrive`) after the D:/E: figures shifted mid-session — both agree.
+
+**Changed mid-session:**
+- D: free space went from 13.7 GB to 20.5 GB; E: from 13.2 GB to 6.3 GB. The disk risk that dominated planning is substantially reduced, but the planned E: fallback for `GRADLE_USER_HOME` is no longer viable and was reassigned to C:. `DEVELOPMENT.md`, `PLAN.md`, and §4 were all updated rather than left carrying the stale numbers.
 
 **Open:**
 - Phase 0 is blocked on the Android Studio install, which needs a GUI installer.
