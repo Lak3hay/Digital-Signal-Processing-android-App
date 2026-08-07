@@ -246,6 +246,8 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 | `Windows.*` | 16 fixtures: 4 windows × N∈{33,64} × both conventions | 1e-13 | **6.66e-16** | n/a |
 | `Goertzel` | vs MATLAB-verified `Dft`, every bin, N ∈ {1,2,5,8,16,37,64} | 1e-10 | **1.55e-13** | grows with N (see note) |
 | `FirDesign.*` | 18 fixtures: 4 types × 4 windows × scaled/noscale | 1e-12 | **4.44e-16** | n/a |
+| `IirDesign` bilinear | 6 fixtures: `butter` LP orders 2–8, HP orders 2–4 | 1e-11 | **2.67e-15** | n/a |
+| `IirDesign` impulse inv. | 4 fixtures vs `impinvar`, orders 1–4 | 1e-11 | **1.53e-16** | n/a |
 
 Error-vs-N sweep for the round trip (`DftTest`), confirming machine-precision behaviour rather than a flat floor:
 
@@ -272,8 +274,8 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | Feature | Phase | Status |
 |---|---|---|
 | Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
-| DSP core kernels | 1A | **6 of 9 done** — Complex, Dft, Fft (DIT+DIF), Windows, Goertzel, FirDesign. Remaining: IirDesign, Filter, Multirate. |
-| MATLAB fixture pipeline | 1B | **Working** — 40 fixtures, all verified |
+| DSP core kernels | 1A | **7 of 9 done** — Complex, Polynomials, Dft, Fft (DIT+DIF), Windows, Goertzel, FirDesign, IirDesign. Remaining: Filter, Multirate. |
+| MATLAB fixture pipeline | 1B | **Working** — 50 fixtures, all verified |
 | Six screens | 1C | Not started |
 | Live microphone | 2 | Not started *(pre-agreed cut line)* |
 | Submission polish | 3 | Not started |

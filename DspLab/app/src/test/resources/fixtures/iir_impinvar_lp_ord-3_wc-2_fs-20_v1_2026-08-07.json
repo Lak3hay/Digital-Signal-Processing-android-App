@@ -1,0 +1,22 @@
+{
+  "config": {
+    "generator": "matlab/gen_fixtures.m",
+    "matlab_version": "25.1.0.2943329 (R2025a)",
+    "function_call": "impinvar(zp2tf(buttap(3) scaled to 2 rad/s), fs=20)",
+    "description": "Butterworth lowpass order 3 by impulse invariance, analog cutoff 2 rad/s, fs=20, T-scaled convention",
+    "order": 3,
+    "date": "2026-08-07"
+  },
+  "b": [
+    0,
+    0.00046749166669092236,
+    0.0004373455000461938,
+    0
+  ],
+  "a": [
+    1,
+    -2.8001665041269872,
+    2.6198020946230196,
+    -0.81873075307798193
+  ]
+}

@@ -49,6 +49,36 @@ class VectorFixture(
     }
 }
 
+/** Config for a rational-filter fixture (b and a coefficient arrays). */
+class FilterConfig(
+    val generator: String,
+    val matlab_version: String,
+    val function_call: String,
+    val description: String,
+    val order: Int,
+    val date: String
+)
+
+/** A rational filter as MATLAB produced it: numerator b, denominator a. */
+class FilterFixture(
+    val config: FilterConfig,
+    val b: DoubleArray,
+    val a: DoubleArray
+) {
+    companion object {
+        private val gson = Gson()
+
+        fun load(fileName: String): FilterFixture {
+            val f = File(MatlabFixture.fixturesDirForVectors(), fileName)
+            require(f.isFile) { "fixture not found: ${f.absolutePath}" }
+            return gson.fromJson(f.readText(), FilterFixture::class.java)
+        }
+
+        fun namesStartingWith(prefix: String): List<String> =
+            MatlabFixture.namesStartingWith(prefix)
+    }
+}
+
 class MatlabFixture(
     val config: FixtureConfig,
     val input_real: DoubleArray,

@@ -87,8 +87,13 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       **Type II constraint:** odd-order highpass/bandstop rejected with an explanatory error (MATLAB silently bumps the order — a documented, deliberate divergence).
       **Bug found by test:** frequency sampling with even N — half-integer group delay makes the spectrum anti-conjugate-symmetric, so `.re` returned ~1e-16. Fixed by explicit conjugate mirroring.
       Negative controls: wrong window → 2.7e-3 error vs 5.6e-17; all 9 scaled/noscale pairs differ.
-- [ ] **1A.7** `IirDesign.kt` — Butterworth prototype → impulse invariance + bilinear transform
-      *Done when:* matches MATLAB `butter`; pole locations verified; frequency warping accounted for.
+- [x] **1A.7** `IirDesign.kt` — Butterworth prototype → impulse invariance + bilinear transform *(2026-08-07)*
+      *Done:* 12 unit tests + 6 fixture tests + 8 `Polynomials` tests green. All **10 MATLAB fixtures** match: bilinear LP/HP ≤ 2.7e-15, impulse invariance ≤ 1.5e-16.
+      **Pole locations verified:** on the unit circle at θₖ = π(2k+n−1)/(2n), all in the left half-plane, conjugate-paired.
+      **Frequency warping accounted for:** prewarp Wa = 2·fs·tan(πWn/2). Negative control — the un-prewarped design errs by **9.0e-01** against the same fixture where the correct one errs by 1.1e-16.
+      Impulse invariance uses the T-scaled convention (h[n] = T·hₐ(nT)), hand-verified at order 1 where hₐ(t)=e^{−t}.
+      Stability asserted (all poles inside the unit circle) and monotonic magnitude confirmed over 400 points.
+- [x] **1A.7b** `Polynomials.kt` — complex polynomial multiply/evaluate + Durand-Kerner root finding, with its own tests (a root finder returning small garbage would satisfy a stability check, so it is tested directly).
 - [ ] **1A.8** `Filter.kt` — direct form I/II, cascade biquads
       *Done when:* impulse response reproduces the designed coefficients; forms agree with each other.
 - [ ] **1A.9** `Multirate.kt` — decimate D, interpolate I, rational I/D

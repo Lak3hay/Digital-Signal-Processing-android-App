@@ -1,0 +1,20 @@
+{
+  "config": {
+    "generator": "matlab/gen_fixtures.m",
+    "matlab_version": "25.1.0.2943329 (R2025a)",
+    "function_call": "butter(2,0.1)",
+    "description": "Butterworth lowpass order 2, Wn=0.1 (Nyquist-normalised, -3dB), bilinear with prewarp",
+    "order": 2,
+    "date": "2026-08-07"
+  },
+  "b": [
+    0.020083365564211246,
+    0.040166731128422492,
+    0.020083365564211246
+  ],
+  "a": [
+    1,
+    -1.5610180758007179,
+    0.641351538057563
+  ]
+}

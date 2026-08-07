@@ -223,10 +223,75 @@ for ci = 1:numel(firCases)
     end
 end
 
+% ---------------------------------------------------------------------------
+% IIR: Butterworth via bilinear (butter) and via impulse invariance (impinvar).
+% Cutoffs for butter are NYQUIST-normalised and denote the -3 dB point.
+% impinvar takes an ANALOG prototype plus a sample rate and does no prewarping.
+% ---------------------------------------------------------------------------
+iirCases = { ...
+    struct('kind','bilinear_lp', 'order',2, 'wn',0.1,  'fs',0), ...
+    struct('kind','bilinear_lp', 'order',4, 'wn',0.3,  'fs',0), ...
+    struct('kind','bilinear_lp', 'order',6, 'wn',0.5,  'fs',0), ...
+    struct('kind','bilinear_lp', 'order',8, 'wn',0.7,  'fs',0), ...
+    struct('kind','bilinear_hp', 'order',2, 'wn',0.3,  'fs',0), ...
+    struct('kind','bilinear_hp', 'order',4, 'wn',0.3,  'fs',0), ...
+    struct('kind','impinvar_lp', 'order',1, 'wn',1.0,  'fs',10), ...
+    struct('kind','impinvar_lp', 'order',2, 'wn',1.0,  'fs',8), ...
+    struct('kind','impinvar_lp', 'order',3, 'wn',2.0,  'fs',20), ...
+    struct('kind','impinvar_lp', 'order',4, 'wn',1.0,  'fs',8) ...
+};
+
+for ii = 1:numel(iirCases)
+    c = iirCases{ii};
+    switch c.kind
+        case 'bilinear_lp'
+            [bq,aq] = butter(c.order, c.wn);
+            callStr = sprintf('butter(%d,%g)', c.order, c.wn);
+            descStr = sprintf('Butterworth lowpass order %d, Wn=%g (Nyquist-normalised, -3dB), bilinear with prewarp', c.order, c.wn);
+            fname = sprintf('iir_butter_lp_ord-%d_wn-%g_v1_%s.json', c.order, c.wn, stamp);
+        case 'bilinear_hp'
+            [bq,aq] = butter(c.order, c.wn, 'high');
+            callStr = sprintf('butter(%d,%g,''high'')', c.order, c.wn);
+            descStr = sprintf('Butterworth highpass order %d, Wn=%g', c.order, c.wn);
+            fname = sprintf('iir_butter_hp_ord-%d_wn-%g_v1_%s.json', c.order, c.wn, stamp);
+        case 'impinvar_lp'
+            [zp,pp,kp] = buttap(c.order);
+            % scale the normalised prototype to analog cutoff c.wn rad/s
+            [bs,as] = zp2tf(zp, pp*c.wn, kp*c.wn^c.order);
+            [bq,aq] = impinvar(bs, as, c.fs);
+            callStr = sprintf('impinvar(zp2tf(buttap(%d) scaled to %g rad/s), fs=%g)', c.order, c.wn, c.fs);
+            descStr = sprintf('Butterworth lowpass order %d by impulse invariance, analog cutoff %g rad/s, fs=%g, T-scaled convention', c.order, c.wn, c.fs);
+            fname = sprintf('iir_impinvar_lp_ord-%d_wc-%g_fs-%g_v1_%s.json', c.order, c.wn, c.fs, stamp);
+    end
+    emitFilter(outDir, fname, bq, aq, callStr, descStr, c.order, mlver, stamp);
+end
+
 fprintf('\nDone.\n');
 
 
 % =========================================================================
+function emitFilter(outDir, fname, b, a, callStr, descStr, order, mlver, stamp)
+    s = struct();
+    s.config = struct( ...
+        'generator',      'matlab/gen_fixtures.m', ...
+        'matlab_version', mlver, ...
+        'function_call',  callStr, ...
+        'description',    descStr, ...
+        'order',          order, ...
+        'date',           stamp);
+    s.b = b(:)';
+    s.a = a(:)';
+
+    full = fullfile(outDir, fname);
+    fid = fopen(full, 'w');
+    if fid < 0
+        error('cannot open %s for writing', full);
+    end
+    fwrite(fid, jsonencode(s, 'PrettyPrint', true));
+    fclose(fid);
+    fprintf('  wrote %s\n', fname);
+end
+
 function out = ternary(cond, a, b)
     if cond
         out = a;

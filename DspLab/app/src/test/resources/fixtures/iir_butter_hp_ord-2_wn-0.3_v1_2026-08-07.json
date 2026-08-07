@@ -1,0 +1,20 @@
+{
+  "config": {
+    "generator": "matlab/gen_fixtures.m",
+    "matlab_version": "25.1.0.2943329 (R2025a)",
+    "function_call": "butter(2,0.3,'high')",
+    "description": "Butterworth highpass order 2, Wn=0.3",
+    "order": 2,
+    "date": "2026-08-07"
+  },
+  "b": [
+    0.50500102904587774,
+    -1.0100020580917555,
+    0.50500102904587774
+  ],
+  "a": [
+    1,
+    -0.74778917825850355,
+    0.27221493792500739
+  ]
+}

@@ -24,6 +24,17 @@ data class Complex(val re: Double, val im: Double) {
 
     operator fun times(scalar: Double) = Complex(re * scalar, im * scalar)
 
+    operator fun div(other: Complex): Complex {
+        val d = other.re * other.re + other.im * other.im
+        require(d != 0.0) { "division by zero complex number" }
+        return Complex(
+            (re * other.re + im * other.im) / d,
+            (im * other.re - re * other.im) / d
+        )
+    }
+
+    operator fun unaryMinus() = Complex(-re, -im)
+
     fun conjugate() = Complex(re, -im)
 
     /** Magnitude |z|. Uses hypot, which avoids overflow when re or im is large. */

@@ -359,6 +359,40 @@ The spectrum is *anti*-conjugate-symmetric, the inverse transform is imaginary, 
 
 The fix is to apply the ramp only up to Nyquist and mirror the upper half by explicit conjugation, forcing a real result by construction. Even-length designs additionally require |H[N/2]| = 0, which is the same Type II constraint as above.
 
+**IIR: prewarping, and why it matters more near Nyquist.** The bilinear transform maps the whole analog frequency axis onto the finite digital one, so it necessarily *warps* frequency:
+
+$$\Omega = \frac{2}{T}\tan\!\left(\frac{\omega}{2}\right)$$
+
+Designing an analog filter at the naive cutoff and transforming it therefore lands the digital cutoff somewhere else. Prewarping means deliberately designing the analog filter at Ω = (2/T)·tan(ω/2) so that the warp carries it to the intended ω. MATLAB's `butter` does this internally; reproducing `butter` from `buttap` + `bilinear` requires it and matches to 4.1e-15.
+
+How much it matters, measured:
+
+| Wn | naive Wn·π | prewarped 2·tan(Wnπ/2) | ratio |
+|---|---|---|---|
+| 0.1 | 0.314 | 0.317 | 1.008 |
+| 0.5 | 1.571 | 2.000 | 1.273 |
+| 0.8 | 2.513 | 6.155 | **2.449** |
+
+Negligible for low cutoffs — which is exactly why an implementation missing it can seem to work — and a factor of 2.4 near Nyquist. Against the MATLAB fixture at Wn=0.5 the prewarped design errs by 1.1e-16 and the un-prewarped by 9.0e-01.
+
+**Butterworth prototype poles** lie *on* the unit circle in the s-plane at θₖ = π(2k+n−1)/(2n), k = 1…n — equally spaced, always in the left half-plane, never on the imaginary axis. H(s) = 1/∏(s−pₖ). Confirmed against `buttap`.
+
+**Impulse invariance uses the T-scaled convention** in MATLAB: h[n] = T·hₐ(nT), so
+
+$$H(z) = \sum_i \frac{T\,r_i}{1 - e^{p_i T}z^{-1}}$$
+
+Verified to 1.4e-17 on a first-order case where hₐ(t) = e^{−αt} has a closed form. Dropping the T gives a filter whose gain is off by the sample rate — a factor of 10 or 8000 depending on fs, not a subtle error, but one that a normalised magnitude plot would hide entirely.
+
+**The two methods differ fundamentally**, and it is worth knowing which to reach for:
+
+| | Bilinear | Impulse invariance |
+|---|---|---|
+| Frequency axis | warped (needs prewarping) | linear, but **aliased** |
+| Preserves | magnitude shape | impulse response shape |
+| Highpass | fine | unusable — the analog response never decays, so aliasing dominates |
+
+`fir1`-style representation note: MATLAB's `impinvar` pads the numerator with a **trailing zero** so b and a share a length of order+1, even though the partial-fraction numerator has degree order−1. The values are unaffected; matching the padding keeps fixture comparisons literal.
+
 **Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ only by whether the divisor is `N-1` or `N` — a small difference producing a small, easily-rationalised error, which is exactly what makes it dangerous.
 
 Confirmed against MATLAB R2025a on 2026-08-07:
