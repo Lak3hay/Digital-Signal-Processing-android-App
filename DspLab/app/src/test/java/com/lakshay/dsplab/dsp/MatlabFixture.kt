@@ -19,6 +19,36 @@ class FixtureConfig(
     val date: String
 )
 
+/** Config for a plain-vector fixture (windows). No fs -- it does not apply. */
+class VectorConfig(
+    val generator: String,
+    val matlab_version: String,
+    val function_call: String,
+    val description: String,
+    val symmetry: String,
+    val N: Int,
+    val date: String
+)
+
+/** A single named vector of coefficients, e.g. a window. */
+class VectorFixture(
+    val config: VectorConfig,
+    val values: DoubleArray
+) {
+    companion object {
+        private val gson = Gson()
+
+        fun load(fileName: String): VectorFixture {
+            val f = File(MatlabFixture.fixturesDirForVectors(), fileName)
+            require(f.isFile) { "fixture not found: ${f.absolutePath}" }
+            return gson.fromJson(f.readText(), VectorFixture::class.java)
+        }
+
+        fun namesStartingWith(prefix: String): List<String> =
+            MatlabFixture.namesStartingWith(prefix)
+    }
+}
+
 class MatlabFixture(
     val config: FixtureConfig,
     val input_real: DoubleArray,
@@ -37,6 +67,9 @@ class MatlabFixture(
 
     companion object {
         private val gson = Gson()
+
+        /** Exposed so VectorFixture can resolve the same directory. */
+        internal fun fixturesDirForVectors(): File = fixturesDir()
 
         private fun fixturesDir(): File {
             val url = MatlabFixture::class.java.classLoader!!.getResource("fixtures")

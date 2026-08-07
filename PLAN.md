@@ -67,8 +67,12 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       **At N=1024 the FFT beats the naive DFT for accuracy** (2.64e-16 vs 6.02e-16) — log₂N stages vs N summed terms. Empirically confirmed, not just asserted.
       **Mutation-checked:** removing bit-reversal was caught by 6 of 16 tests — every cross-implementation comparison caught it, while Parseval and the impulse/DC cases did not. Recorded in `CONCEPTS.md`.
       Non-power-of-two and empty inputs rejected with named errors.
-- [ ] **1A.4** `Windows.kt` — rectangular, Hamming, Hann, Blackman
-      *Done when:* coefficients match MATLAB; **symmetric-vs-periodic convention resolved and documented**.
+- [x] **1A.4** `Windows.kt` — rectangular, Hamming, Hann, Blackman *(2026-08-07)*
+      *Done:* 14 unit tests + 4 MATLAB fixture tests green. All 16 fixtures (4 windows × N∈{33,64} × both conventions) match MATLAB to **≤ 6.7e-16**.
+      **Convention resolved and documented:** symmetric divides by N−1, periodic by N; `periodic(N)` == first N of `symmetric(N+1)` exactly. Symmetry is a **required** argument — no default, so the choice cannot be made silently.
+      Also pinned: `hann(1)=hamming(1)=blackman(1)=1` (N−1 divisor is zero); MATLAB's Blackman uses 0.42/0.5/0.08, not the exact 7938/18608 form (differ by 9.7e-3).
+      **Negative control:** each fixture is also checked against the *opposite* convention and must fail — 12 of 16 discriminate, confirming the comparison is not vacuous.
+      *Deferred:* Kaiser window (needs modified Bessel I₀) — add when FIR design calls for adjustable sidelobes.
 - [ ] **1A.5** `Goertzel.kt` — single-bin detection
       *Done when:* matches the corresponding DFT bin; DTMF tone detection demo works.
 - [ ] **1A.6** `FirDesign.kt` — windowed-sinc + frequency sampling

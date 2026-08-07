@@ -305,6 +305,29 @@ Each fixture carries its declared convention in its own config block, and the te
 
 **Frequency normalization in `fir1`.** MATLAB's `fir1(n, Wn)` takes `Wn` normalized so that **`1.0` = Nyquist = fs/2**. So a 1 kHz cutoff at fs = 8 kHz is `Wn = 0.25`, not `0.125`. Three plausible conventions collide here — Hz, rad/sample (`ω = 2πf/fs`, Nyquist at π), and MATLAB's normalized form. A cutoff off by exactly 2× is this.
 
-**Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ by whether the denominator is `N-1` or `N` — a small difference that produces a small, easily-rationalized error. Which one applies depends on the use, so it's asserted per call site rather than picked globally.
+**Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ only by whether the divisor is `N-1` or `N` — a small difference producing a small, easily-rationalised error, which is exactly what makes it dangerous.
+
+Confirmed against MATLAB R2025a on 2026-08-07:
+
+$$w[n] = a_0 - a_1\cos\!\left(\frac{2\pi n}{D}\right) + a_2\cos\!\left(\frac{4\pi n}{D}\right), \qquad D = \begin{cases} N-1 & \text{symmetric} \\ N & \text{periodic}\end{cases}$$
+
+| Window | a₀ | a₁ | a₂ |
+|---|---|---|---|
+| Hann | 0.5 | 0.5 | 0 |
+| Hamming | 0.54 | 0.46 | 0 |
+| Blackman | 0.42 | 0.5 | 0.08 |
+
+Facts established by measurement rather than assumption:
+
+- **`periodic(N)` is exactly the first N samples of `symmetric(N+1)`** — difference 0.00e+00, not merely small. That falls straight out of the divisor: `symmetric(N+1)` divides by `N` too.
+- **`hann(1) = hamming(1) = blackman(1) = 1`.** The symmetric divisor `N-1` is zero at N=1; MATLAB special-cases it, and so must we, or a NaN silently propagates into a spectrum.
+- **MATLAB's `blackman` uses the rounded 0.42 / 0.5 / 0.08**, not the "exact" 7938/18608, 9240/18608, 1430/18608. Those differ by **9.7e-3** — far too large to be mistaken for rounding, so it is worth asserting.
+- Hamming's endpoints are **0.08, not zero** — the defining visible difference from Hann.
+
+**API consequence:** `Windows` takes the symmetry as a *required* argument with no default. A default is precisely how an assumption gets made silently, so the compiler forces the choice at every call site.
+
+**The test that gives the MATLAB comparison teeth** is a negative control: for every fixture, the *opposite* convention is also computed and asserted to fail. Without it, "matches MATLAB" would not establish which definition was implemented. 12 of the 16 fixtures discriminate (the rectangular ones legitimately cannot, since it has no divisor).
+
+**Why windows exist, measured:** for a tone sitting at bin 40.5 with N=256, far-sidelobe energy under a rectangular window is 3.27e+02 versus 1.64e-03 under Hann — a factor of roughly **199,000**.
 
 *(Further entries added as encountered.)*

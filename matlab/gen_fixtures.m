@@ -105,10 +105,91 @@ emit(outDir, sprintf('fft_radix2_N-%d_fs-%d_sig-complexchirp_v1_%s.json', N, fs,
      sprintf('complex quadratic-phase chirp, N=%d, fs=%d', N, fs), ...
      N, fs, mlver, stamp);
 
+% ---------------------------------------------------------------------------
+% Window functions. BOTH conventions emitted for every window, because the
+% whole point is that symmetric (divisor N-1) and periodic (divisor N) differ.
+% Odd length 33 included: an odd-length symmetric window has an exact 1.0 at
+% its centre sample, which even lengths never have.
+% ---------------------------------------------------------------------------
+winTypes = {'rectangular','hann','hamming','blackman'};
+for wi = 1:numel(winTypes)
+    wname = winTypes{wi};
+    for N = [33 64]
+        for symIdx = 1:2
+            if symIdx == 1
+                symName = 'symmetric';
+            else
+                symName = 'periodic';
+            end
+
+            switch wname
+                case 'rectangular'
+                    w = ones(N,1);
+                    callStr = sprintf('ones(%d,1)', N);
+                case 'hann'
+                    if symIdx == 1
+                        w = hann(N);            callStr = sprintf('hann(%d)', N);
+                    else
+                        w = hann(N,'periodic'); callStr = sprintf('hann(%d,''periodic'')', N);
+                    end
+                case 'hamming'
+                    if symIdx == 1
+                        w = hamming(N);            callStr = sprintf('hamming(%d)', N);
+                    else
+                        w = hamming(N,'periodic'); callStr = sprintf('hamming(%d,''periodic'')', N);
+                    end
+                case 'blackman'
+                    if symIdx == 1
+                        w = blackman(N);            callStr = sprintf('blackman(%d)', N);
+                    else
+                        w = blackman(N,'periodic'); callStr = sprintf('blackman(%d,''periodic'')', N);
+                    end
+            end
+
+            emitVector(outDir, ...
+                sprintf('win_%s_N-%d_sym-%s_v1_%s.json', wname, N, symName, stamp), ...
+                w, callStr, ...
+                sprintf('%s window, N=%d, %s convention (divisor %s)', ...
+                        wname, N, symName, ternary(symIdx==1,'N-1','N')), ...
+                N, symName, mlver, stamp);
+        end
+    end
+end
+
 fprintf('\nDone.\n');
 
 
 % =========================================================================
+function out = ternary(cond, a, b)
+    if cond
+        out = a;
+    else
+        out = b;
+    end
+end
+
+function emitVector(outDir, fname, w, callStr, descStr, N, symName, mlver, stamp)
+    s = struct();
+    s.config = struct( ...
+        'generator',      'matlab/gen_fixtures.m', ...
+        'matlab_version', mlver, ...
+        'function_call',  callStr, ...
+        'description',    descStr, ...
+        'symmetry',       symName, ...
+        'N',              N, ...
+        'date',           stamp);
+    s.values = w(:)';
+
+    full = fullfile(outDir, fname);
+    fid = fopen(full, 'w');
+    if fid < 0
+        error('cannot open %s for writing', full);
+    end
+    fwrite(fid, jsonencode(s, 'PrettyPrint', true));
+    fclose(fid);
+    fprintf('  wrote %s\n', fname);
+end
+
 function emit(outDir, fname, x, X, callStr, descStr, N, fs, mlver, stamp)
     s = struct();
     s.config = struct( ...

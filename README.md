@@ -243,6 +243,7 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 | `Fft.forwardDit` | all 6 power-of-two fixtures | 1e-13 | **5.35e-16** | ✓ |
 | `Fft.forwardDif` | all 6 power-of-two fixtures | 1e-13 | **5.20e-16** | ✓ |
 | `Fft.inverse` | all 6 (fed MATLAB's spectrum) | 1e-12 | **9.18e-16** | ✓ |
+| `Windows.*` | 16 fixtures: 4 windows × N∈{33,64} × both conventions | 1e-13 | **6.66e-16** | n/a |
 
 Error-vs-N sweep for the round trip (`DftTest`), confirming machine-precision behaviour rather than a flat floor:
 
