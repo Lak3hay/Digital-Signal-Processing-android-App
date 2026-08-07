@@ -522,3 +522,15 @@ The pre-agreed cut line turned out not to be needed.
 **Release build verified.** `Install via USB` had reverted on the phone and blocked three install attempts; once re-enabled, v1.1 installed and **all seven screens were walked on the signed, minified build with no crashes and no R8 breakage.** Live Audio confirmed capturing at 44100 Hz with the level meter, spectrum and spectrogram live under minification.
 
 **A small artifact bug caught at the same time:** the APK filename said v1.1 while the manifest still read `versionName=1.0`. Corrected to `versionCode=2 / versionName=1.1`. An artifact whose name claims a version its manifest denies is exactly the kind of thing that wastes an hour six months later.
+
+### 2026-08-08 — `CONCEPTS.md`: Android section written against this repo's code
+
+The Android material in `CONCEPTS.md` covered vocabulary — lifecycle, recomposition, dispatchers — but not the working knowledge of how an app is actually wired. Added a **"Reading this app's Android code"** section that closes that gap by walking the real files rather than explaining generically:
+
+- **A reading order** (`MainActivity` → `Controls` → `SignalGeneratorScreen` → `Charts` → `LiveAudioScreen` → `AudioCapture`), easiest to hardest.
+- **Line-by-line walkthroughs** of `MainActivity.kt` and `LiveAudioScreen.kt` — between them they touch navigation, state, effects, lifecycle, permissions and threading.
+- **Topics previously missing entirely:** effect selection (`LaunchedEffect` vs `DisposableEffect` vs `rememberCoroutineScope`) and why effect *keys* are the whole design of the analysis loop; the three-tier state model and **why this app has no `ViewModel`**; runtime vs install-time permissions; modifier ordering; resources and what the manifest does before any code runs; the version catalog and what a BOM buys.
+- **What a larger app would add and why this one doesn't** — `ViewModel`, Navigation Compose, repository, DI, `Flow`, Room — with the audio pipeline named as the clearest candidate, since it polls every 40 ms where a `Flow` would be idiomatic.
+- **One wart left visible on purpose**: the empty `Column` used as a spacer at `MainActivity.kt:119`, where `Spacer` is the idiom.
+
+Every code claim in the section was verified against the files before committing rather than written from memory — the empty-`Column` line number, `testImplementation(libs.gson)` being test-only, `platform(libs.androidx.compose.bom)`, the `rememberSaveable` + `Module.valueOf` + `runCatching` navigation, `BackHandler(enabled = …)`, and `uses-feature required="false"`.

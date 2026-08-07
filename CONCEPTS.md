@@ -14,6 +14,7 @@
 **Kotlin** — [vs C++/Python](#kotlin-for-cpython-programmers) · [Arrays and numerics](#arrays-and-numerics)
 **Android** — [Activity lifecycle](#the-activity-lifecycle) · [The main thread rule](#the-main-thread-rule) · [Coroutines and dispatchers](#coroutines-and-dispatchers)
 **Compose** — [Declarative UI](#declarative-ui) · [Recomposition](#recomposition) · [State and hoisting](#state-and-state-hoisting) · [Canvas](#canvas-drawing)
+**This app's code** — [File map](#the-file-map-and-the-order-to-read-it-in) · [MainActivity walkthrough](#mainactivitykt-walked-through) · [LiveAudioScreen walkthrough](#liveaudioscreenkt-walked-through--the-interesting-one) · [Navigation](#navigation-what-this-app-does-and-what-it-doesnt) · [State tiers & the missing ViewModel](#state-remember-remembersaveable-and-the-viewmodel-this-app-doesnt-have) · [Effects](#effects-which-one-and-when) · [Permissions](#runtime-permissions) · [Threading](#threading-concretely) · [Modifiers](#modifiers) · [Resources & manifest](#resources-and-the-manifest) · [Gradle files](#the-gradle-files) · [What a larger app adds](#what-a-larger-app-would-add-and-why-this-one-doesnt)
 **Testing** — [Unit vs instrumented](#unit-tests-vs-instrumented-tests)
 **DSP conventions** — [MATLAB vs textbook](#matlab-vs-textbook-conventions) *(fill in as encountered)*
 
@@ -233,6 +234,239 @@ Two coordinate facts that matter for plotting:
 For a spectrum with more points than pixels, decimate before drawing — pushing 4096 line segments into a 1080-pixel-wide canvas wastes time and looks no different.
 
 ---
+
+## Reading this app's Android code
+
+Everything above is vocabulary. This section is the working knowledge: how the pieces actually fit together **in this repository**, with the real files named. If you read only one thing here, read the two file walkthroughs.
+
+### The file map, and the order to read it in
+
+| Order | File | Why |
+|---|---|---|
+| 1 | `MainActivity.kt` | ~170 lines. The entry point, navigation, and the top-level state. |
+| 2 | `ui/components/Controls.kt` | The simplest composables in the app. Pure state hoisting, nothing else. |
+| 3 | `ui/screens/SignalGeneratorScreen.kt` | The simplest screen: state in, charts out, no effects. |
+| 4 | `ui/charts/Charts.kt` | Canvas drawing and coordinate mapping. |
+| 5 | `ui/screens/LiveAudioScreen.kt` | The hardest and most instructive: effects, lifecycle, permissions, threading. |
+| 6 | `audio/AudioCapture.kt` | Threads and a resource that must be released. |
+
+`dsp/` is not on this list on purpose — it contains no Android code at all.
+
+### `MainActivity.kt`, walked through
+
+```kotlin
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { Surface { DspLabApp() } } }
+    }
+}
+```
+
+Four things are happening:
+
+- **`ComponentActivity`**, not `Activity` — it is the Compose-aware base class, and it is what makes `setContent`, `rememberLauncherForActivityResult` and `BackHandler` available at all.
+- **`onCreate`** is the lifecycle callback from §Activity lifecycle above. It runs once per Activity *instance* — and a rotation destroys and recreates the instance, so it runs again.
+- **`setContent`** is the bridge from the old View world into Compose. Everything inside is declarative; everything outside is not. This app crosses that bridge once and never comes back.
+- **`MaterialTheme`** and **`Surface`** supply colours, typography and a background to every descendant through `CompositionLocal` — an implicit channel that passes values down the tree without threading them through every function signature. That is why `MaterialTheme.typography.labelMedium` works two hundred lines away in `Controls.kt` with nothing passed in.
+
+Then the app itself:
+
+```kotlin
+var selected by rememberSaveable { mutableStateOf<String?>(null) }
+val module = selected?.let { runCatching { Module.valueOf(it) }.getOrNull() }
+BackHandler(enabled = module != null) { selected = null }
+```
+
+- `selected` holds a `String?`, not a `Module?`, because **`rememberSaveable` can only store types Android knows how to put in a `Bundle`** — primitives, strings, `Parcelable`. An enum is not one, so the name is stored and `Module.valueOf` converts back. `runCatching { … }.getOrNull()` guards the case where a saved name no longer matches any enum constant, which is what would happen if a module were renamed between two runs.
+- **`BackHandler`** intercepts the system back gesture *only while `enabled` is true*. On the module list it is disabled, so back leaves the app as a user expects. Inside a screen it is enabled and returns to the list. Getting this wrong is one of the most common Android bugs: an app that traps back, or one that dumps you out of the app from three levels deep.
+
+### `LiveAudioScreen.kt`, walked through — the interesting one
+
+This one file touches effects, lifecycle, permissions and threading. It is worth reading twice.
+
+**The permission gate** is the outer structure:
+
+```kotlin
+var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
+val launcher = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestPermission()
+) { granted -> hasPermission = granted; denied = !granted }
+```
+
+`rememberLauncherForActivityResult` registers a callback with the Activity for a result that will arrive later, from a different screen owned by the OS. The `launcher.launch(...)` call shows the system dialog; the lambda runs when the user answers. Note that the *initial* value is read with `hasAudioPermission(context)` rather than assumed false — the permission may already have been granted in a previous session.
+
+**The microphone's lifetime** is a `DisposableEffect`:
+
+```kotlin
+DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_STOP -> capture.stop()
+            Lifecycle.Event.ON_START -> if (!capture.start()) error = capture.lastError
+            else -> Unit
+        }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    if (!capture.start()) error = capture.lastError
+    onDispose {
+        lifecycleOwner.lifecycle.removeObserver(observer)
+        capture.stop()
+    }
+}
+```
+
+Three separate teardown paths, and all three are necessary:
+
+1. **`onDispose`** runs when the composable leaves the tree — navigating back to the module list. Without it the mic would stay open forever.
+2. **`ON_STOP`** runs when the app goes to the background while the screen is still composed — pressing Home. Without it, the app would hold the microphone while not visible, blocking every other app.
+3. **`ON_START`** reopens it on return, because step 2 closed it.
+
+This is not theoretical: when the app was tested, navigating back visibly extinguished the OS microphone indicator. That is `onDispose` firing.
+
+**The analysis loop** is a `LaunchedEffect`:
+
+```kotlin
+LaunchedEffect(filterKind, cutoffHz) {
+    val taps = /* design the FIR filter once, here */
+    while (isActive) {
+        val result = withContext(Dispatchers.Default) { /* FFT, filtering */ }
+        waveform = result.waveform; /* … */ frame++
+        delay(40)
+    }
+}
+```
+
+The **keys** `(filterKind, cutoffHz)` are the whole design. A `LaunchedEffect` starts a coroutine when it enters the composition and **cancels and restarts it whenever a key changes**. So moving the cutoff slider cancels the running loop and starts a new one that designs a new filter — the filter is designed once per parameter change, not once per frame. Had the keys been omitted (`LaunchedEffect(Unit)`), the loop would never see a new cutoff. Had the filter design been inside the `while`, it would run 25 times a second for no reason.
+
+`while (isActive)` is cooperative cancellation: when the coroutine is cancelled, `isActive` goes false and the loop exits rather than running forever against a dead screen.
+
+`withContext(Dispatchers.Default)` moves the FFT off the main thread and back again, and returns a single `AnalysisFrame` object rather than assigning five `var`s from the background — assignments to Compose state should happen on the main thread, and returning one value makes that trivially true.
+
+`delay(40)` is a *suspending* delay, not `Thread.sleep`. It releases the thread rather than blocking it.
+
+### Navigation: what this app does, and what it doesn't
+
+This app navigates with a single saveable string and a `when`. That is a deliberate choice, and the reasoning generalises:
+
+- **Flat list of destinations, no arguments to pass, no deep links** → a state variable is enough, and it survives rotation for free with `rememberSaveable`.
+- **Arguments, nested graphs, deep links, or a back stack more than one level deep** → use Navigation Compose (`androidx.navigation:navigation-compose`), where you declare a `NavHost` with routes like `"filter/{filterId}"` and navigate by string.
+
+The cost of the simple approach is real but small here: there is no back *stack*, only a back *step*. If this app ever grew a screen that opened another screen, the `String?` would have to become a list, and at that point the library is the better answer.
+
+### State: `remember`, `rememberSaveable`, and the ViewModel this app doesn't have
+
+Three tiers, and this project uses only the first two:
+
+| | Survives recomposition | Survives rotation | Survives process death |
+|---|---|---|---|
+| plain `var` | ✗ | ✗ | ✗ |
+| `remember { mutableStateOf(x) }` | ✓ | ✗ | ✗ |
+| `rememberSaveable { mutableStateOf(x) }` | ✓ | ✓ | ✓ (small data only) |
+| `ViewModel` | ✓ | ✓ | ✗ (needs `SavedStateHandle`) |
+
+**Why there is no ViewModel here.** A `ViewModel` outlives configuration changes and is the standard home for state that is expensive to rebuild or must survive rotation. This app does not need one because every screen's state is a handful of numbers, and every derived value — spectra, filter coefficients — is recomputed from them in under a millisecond. Rotating the FIR Designer loses nothing, because re-deriving the filter is instant.
+
+**When you would need one:** state that costs real time or money to obtain. A network response, a database query, a long-running computation. If `FirDesign` took two seconds, throwing that away on every rotation would be unacceptable and the design would move into a `ViewModel`.
+
+Note that `LiveAudioScreen` uses `remember`, not `rememberSaveable`, for its spectra — deliberately. Audio data is *stale the moment it is captured*; preserving a spectrum across rotation would restore a picture of a second ago. The right behaviour is to drop it and capture fresh.
+
+### Effects: which one, and when
+
+An **effect** is how a declarative UI does something that isn't drawing — start a coroutine, register a listener, open a device.
+
+| Use | When |
+|---|---|
+| `LaunchedEffect(keys)` | Run suspending work while composed. Cancels and restarts on key change. → the analysis loop |
+| `DisposableEffect(keys)` | Anything needing symmetric cleanup. `onDispose` is mandatory. → the microphone |
+| `rememberCoroutineScope()` | Launch work from a *callback* (a click), not from composition. → the DFT-vs-FFT race in `FftExplorerScreen` |
+| `SideEffect` | Publish state to non-Compose code after each successful composition |
+
+The distinction between the first and third matters: `LaunchedEffect` is tied to *being composed*, so it starts by itself. `rememberCoroutineScope` gives you a scope to launch from *an event*, which is why the race button uses it — the work should happen when tapped, not when the screen appears.
+
+**The rule for keys:** a key is anything the effect's work depends on. Too few keys and the effect uses stale values; too many and it restarts constantly. `LaunchedEffect(filterKind, cutoffHz)` names exactly what the loop reads.
+
+### Runtime permissions
+
+Android has two kinds. **Install-time** permissions (internet, vibrate) are granted by declaring them. **Dangerous** permissions — microphone, camera, location, contacts — must additionally be requested at runtime and can be revoked at any moment.
+
+`RECORD_AUDIO` is dangerous, so this app does three things, all visible in the code:
+
+1. **Declares it** in `AndroidManifest.xml`. Without this the runtime request is rejected silently.
+2. **Declares the hardware optional**: `<uses-feature android:name="android.hardware.microphone" android:required="false" />`. Without `required="false"`, Play Store would hide the app from devices with no microphone — wrong here, since six of the seven screens don't need one.
+3. **Asks at runtime**, with a rationale shown *before* the system dialog. The rationale matters: a dialog that appears with no explanation gets denied.
+
+The state to handle, and this app handles all three: never asked, granted, and denied. The denied branch points at Settings, because after a denial the system dialog may not appear again.
+
+### Threading, concretely
+
+The main thread rule from §The main thread rule, applied:
+
+| Work | Where it runs | Why |
+|---|---|---|
+| Drawing, state assignment | main | Required |
+| 2048-point FFT, FIR filtering | `Dispatchers.Default` | ~25×/second; would visibly stutter the UI |
+| `AudioRecord.read` | a dedicated `Thread` | Blocks until its buffer fills. Not a coroutine — a blocking read would occupy a dispatcher thread indefinitely |
+| Naive DFT race | `Dispatchers.Default` | ~4M complex ops; would freeze the UI outright |
+
+**Why the audio thread is a raw `Thread` and not a coroutine** is worth understanding. `Dispatchers.IO` exists for blocking work, but audio capture must also run at `THREAD_PRIORITY_URGENT_AUDIO` and run uninterrupted for the app's lifetime. A dedicated thread expresses that directly. Coroutines are for structured, cancellable, short-lived work; this is neither.
+
+The handoff between them is `RingBuffer` — one producer, one consumer, `@Synchronized`. See its class comment for why a lock beat a lock-free design here.
+
+### Modifiers
+
+`Modifier` is a chain, and **order is significant**:
+
+```kotlin
+Modifier.fillMaxWidth().background(Color.Red).padding(12.dp)  // padding INSIDE the red
+Modifier.fillMaxWidth().padding(12.dp).background(Color.Red)  // padding OUTSIDE the red
+```
+
+Each call wraps the previous one, so modifiers apply outside-in. The mental model that works: read the chain left to right as "take the available space, then…". `Modifier.fillMaxSize().statusBarsPadding()` in `MainActivity` means *fill the screen, then inset by the status bar height* — which is why content does not slide under the clock.
+
+### Resources and the manifest
+
+`res/values/strings.xml` holds user-visible text. The reason is localisation: adding `res/values-hi/strings.xml` gives a Hindi build with no code change. This app only half-follows the rule — `app_name` is a resource, but screen text is hardcoded in Kotlin. That is a deliberate trade for a single-language course project, and it is the first thing that would have to change to ship more widely.
+
+`res/values/themes.xml` defines the *Activity window* theme, which is separate from `MaterialTheme`. It controls what the OS draws before Compose starts — which is why it is `NoActionBar`, so no legacy title bar appears above the Compose UI.
+
+`AndroidManifest.xml` is what the OS reads *before* running any code: which Activity to launch, what permissions are wanted, what hardware is needed. The `<intent-filter>` with `MAIN` + `LAUNCHER` is precisely what puts an icon in the app drawer — remove it and the app installs but cannot be launched.
+
+### The Gradle files
+
+Three files, three jobs:
+
+- **`gradle/libs.versions.toml`** — the *version catalog*. Every dependency version in one place, referenced elsewhere as `libs.androidx.activity.compose`. Without it, versions scatter across build files and drift apart.
+- **`app/build.gradle.kts`** — the module build. `android { }` configures the SDK versions and build types; `dependencies { }` lists libraries. Note `testImplementation(libs.gson)`: a **test-only** dependency, so Gson is used to read MATLAB fixtures but never ships in the APK.
+- **`build.gradle.kts` (root)** — declares plugins with `apply false`, making versions available to modules without applying them at the root.
+
+The `platform(libs.androidx.compose.bom)` line is worth understanding: a **BOM** (bill of materials) fixes the versions of a whole family of libraries at once, so the individual Compose artifacts need no version at all and cannot drift into an incompatible mix.
+
+### What a larger app would add, and why this one doesn't
+
+Honest scoping — everything below is standard practice and deliberately absent here:
+
+| Missing | Would be needed when |
+|---|---|
+| `ViewModel` | State expensive to rebuild, or that must survive rotation |
+| Navigation Compose | More than a flat list of screens, or arguments between them |
+| Repository layer | Data from more than one source (network, disk, cache) |
+| Dependency injection (Hilt) | Enough objects that constructing them by hand becomes the bug |
+| `Flow` / `StateFlow` | Streams of data over time; would suit the audio pipeline better than the polling loop here |
+| Room | Anything to persist |
+| Instrumented tests | Behaviour only reproducible on a device |
+
+The audio pipeline is the clearest candidate for improvement: it currently **polls** every 40 ms. A `Flow` that emits when a block is ready would be more idiomatic and would eliminate the fixed delay.
+
+### A wart in this codebase, left visible on purpose
+
+`MainActivity.kt` ends its detail branch with:
+
+```kotlin
+Column(modifier = Modifier.padding(24.dp)) { }
+```
+
+An empty `Column` used purely to add space at the bottom of a scrolling screen. The idiomatic form is `Spacer(Modifier.height(24.dp))`, which says what it means and allocates no layout node for children that do not exist. It works, so it survived — worth knowing both that it is a smell and that recognising the difference is most of what "reads like idiomatic Compose" means.
 
 ## Testing
 
