@@ -130,11 +130,17 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 - [x] **1C.7** Multirate (CO-4) — decimate/interpolate/resample with an **anti-alias filter switch** and a live readout of where the tone folds to.
 - [x] **1C.8** Processors reference — Harvard, MAC, pipelining, fixed vs floating point, TMS320C6xxx, DSP addressing modes (circular and bit-reversed, tied back to this codebase).
 
-**PHASE GATE — partially met.**
+**PHASE GATE — MET 2026-08-07.**
 - [x] Every kernel passes its MATLAB fixture test (155 tests, 0 failures)
 - [x] Builds clean; installs; runs as `topResumedActivity` with no exceptions
 - [x] `README.md` records the verification results
-- [!] **Not yet visually confirmed on the phone.** The device is locked and asleep, and Xiaomi blocks `adb` wake/unlock input, so screenshots come back black. **Needs the phone unlocked with the screen on**, then re-run the capture.
+- [x] **All six screens confirmed rendering on the Xiaomi 2406ERN9CI.** Screenshots in `docs/screenshots/phase1c-*`. Each was navigated to by `adb input tap` and captured.
+
+**Observed correct on device:** 500 Hz sine showing 32 cycles over 512 samples at fs=8000 · a single spectral line for a pure tone · textbook leakage skirts from a rectangular window on a 1000.5 Hz off-bin tone · windowed-sinc impulse response with visible side lobes, 41 taps at order 40 · live prewarping arithmetic (0.9425 → 1.0191, ratio 1.081×) · monotonic Butterworth roll-off · 4 poles in conjugate pairs inside the unit circle with 4 coincident zeros at z=−1 · decaying IIR impulse response · "2 second-order sections" for order 4 · multirate's live fold-frequency readout ("would fold to 1000 Hz").
+
+**One fix made after seeing it on device:** coincident zeros collapsed into a single marker, hiding multiplicity. Repeated roots now draw as nested rings, so a 4-fold zero reads as four. Nothing a unit test would have caught — it needed eyes on the screen.
+
+**PHASE 1 COMPLETE.**
 
 ---
 

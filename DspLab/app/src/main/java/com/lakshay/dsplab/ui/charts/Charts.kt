@@ -199,10 +199,31 @@ fun SpectrumPlot(
 }
 
 /**
+ * Collapses points at the same location into (point, multiplicity), so a
+ * repeated root can be drawn as nested markers instead of one hidden beneath
+ * another.
+ */
+private fun groupCoincident(
+    points: List<Pair<Double, Double>>,
+    epsilon: Double = 1e-6
+): List<Pair<Pair<Double, Double>, Int>> {
+    val out = ArrayList<Pair<Pair<Double, Double>, Int>>()
+    for (p in points) {
+        val hit = out.indexOfFirst { (q, _) ->
+            abs(q.first - p.first) < epsilon && abs(q.second - p.second) < epsilon
+        }
+        if (hit >= 0) out[hit] = out[hit].first to (out[hit].second + 1)
+        else out.add(p to 1)
+    }
+    return out
+}
+
+/**
  * Pole-zero plot on the z-plane, with the unit circle for reference.
  *
  * Reading it: poles inside the circle mean a stable filter, and how close they
- * sit to the circle sets how resonant it is.
+ * sit to the circle sets how resonant it is. Repeated roots appear as nested
+ * markers -- a Butterworth lowpass puts all n of its zeros at z = -1.
  */
 @Composable
 fun PoleZeroPlot(
@@ -232,27 +253,37 @@ fun PoleZeroPlot(
         drawPath(circle, axisColour, style = Stroke(width = 2f))
 
         val markerSize = 7f
-        for ((re, im) in zeros) {
-            val x = cx + (radius * re).toFloat()
-            val y = cy - (radius * im).toFloat()
-            // 'o' for a zero.
-            val ring = Path()
-            for (i in 0..24) {
-                val a = 2.0 * PI * i / 24.0
-                val px = x + markerSize * cos(a).toFloat()
-                val py = y + markerSize * sin(a).toFloat()
-                if (i == 0) ring.moveTo(px, py) else ring.lineTo(px, py)
+
+        // Coincident roots must not collapse into a single mark. A Butterworth
+        // lowpass of order n has ALL n zeros at z = -1; drawing them on top of
+        // one another would show a single 'o' and hide the multiplicity
+        // entirely. Repeats are drawn as nested rings / nested crosses instead,
+        // so a 4-fold zero visibly reads as four.
+        for ((point, count) in groupCoincident(zeros)) {
+            val x = cx + (radius * point.first).toFloat()
+            val y = cy - (radius * point.second).toFloat()
+            for (m in 0 until count) {
+                val r = markerSize + m * 4f
+                val ring = Path()
+                for (i in 0..24) {
+                    val a = 2.0 * PI * i / 24.0
+                    val px = x + r * cos(a).toFloat()
+                    val py = y + r * sin(a).toFloat()
+                    if (i == 0) ring.moveTo(px, py) else ring.lineTo(px, py)
+                }
+                drawPath(ring, Color(0xFF1F6FEB), style = Stroke(width = 2f))
             }
-            drawPath(ring, Color(0xFF1F6FEB), style = Stroke(width = 2.5f))
         }
-        for ((re, im) in poles) {
-            val x = cx + (radius * re).toFloat()
-            val y = cy - (radius * im).toFloat()
-            // 'x' for a pole.
-            drawLine(Color(0xFFB4331F), Offset(x - markerSize, y - markerSize),
-                Offset(x + markerSize, y + markerSize), strokeWidth = 2.5f)
-            drawLine(Color(0xFFB4331F), Offset(x - markerSize, y + markerSize),
-                Offset(x + markerSize, y - markerSize), strokeWidth = 2.5f)
+        for ((point, count) in groupCoincident(poles)) {
+            val x = cx + (radius * point.first).toFloat()
+            val y = cy - (radius * point.second).toFloat()
+            for (m in 0 until count) {
+                val s = markerSize + m * 4f
+                drawLine(Color(0xFFB4331F), Offset(x - s, y - s),
+                    Offset(x + s, y + s), strokeWidth = 2f)
+                drawLine(Color(0xFFB4331F), Offset(x - s, y + s),
+                    Offset(x + s, y - s), strokeWidth = 2f)
+            }
         }
     }
 }

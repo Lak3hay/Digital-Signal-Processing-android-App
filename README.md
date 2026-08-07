@@ -276,7 +276,7 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
 | DSP core kernels | 1A | **COMPLETE** — 155 tests, 0 failures |
 | MATLAB fixture pipeline | 1B | **COMPLETE** — 50 fixtures, all verified |
-| Six screens | 1C | **Built** — compiles, installs, runs without exceptions. Visual confirmation pending (phone locked). |
+| Six screens | 1C | **COMPLETE** — all six confirmed rendering on the phone; screenshots in `docs/screenshots/` |
 | Live microphone | 2 | Not started *(pre-agreed cut line)* |
 | Submission polish | 3 | Not started |
 
@@ -406,5 +406,22 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 - `assembleDebug` and `installDebug` succeed.
 - App launches and is `topResumedActivity`; logcat shows no exceptions from the package.
 
-**Negative result — the phase gate is NOT fully met:**
-- The six screens have **not been visually confirmed on the device**. The phone is locked and asleep; `KEYCODE_WAKEUP`, `KEYCODE_POWER` and `svc power stayon` are all refused (`mWakefulness=Asleep`, `mDreamingLockscreen=true`), so `screencap` returns a black frame. This is the same Xiaomi permission family as the earlier install restriction. **Unlock the phone with the screen on and the capture can be re-run.**
+**Initially blocked, then resolved:** the first capture attempt returned black frames. The phone was locked and asleep, and `KEYCODE_WAKEUP`, `KEYCODE_POWER` and `svc power stayon` were all refused (`mWakefulness=Asleep`, `mDreamingLockscreen=true`) — the same Xiaomi permission family as the earlier install restriction. Unlocking the phone by hand resolved it. Worth remembering: **adb cannot wake or unlock this device; screenshots need the phone unlocked with the screen on.**
+
+### 2026-08-07 — PHASE 1 COMPLETE: all six screens confirmed on device
+
+Each screen was navigated to via `adb input tap` and captured. Screenshots are in `docs/screenshots/phase1c-*`, named with the CO they cover and the device.
+
+**Verified visually and found correct:**
+
+| Screen | What the screenshot confirms |
+|---|---|
+| Signal Generator | 500 Hz sine showing 32 cycles over 512 samples at fs=8000; a single spectral line |
+| DFT/FFT Explorer | Textbook leakage skirts from a rectangular window on the 1000.5 Hz off-bin tone |
+| FIR Designer | Windowed-sinc impulse response with side lobes, 41 taps at order 40, sharp roll-off |
+| IIR Designer | Live prewarping arithmetic (0.9425 → 1.0191, ratio 1.081×), monotonic Butterworth |
+| IIR pole-zero | 4 poles in conjugate pairs inside the unit circle, 4 coincident zeros at z=−1, decaying impulse response, "2 second-order sections" |
+| Multirate | Filter switch plus the live fold-frequency readout ("would fold to 1000 Hz") |
+| Processors | Reference text across all six architecture topics |
+
+**One bug found only by looking.** Coincident zeros were drawn on top of one another, so a Butterworth lowpass's n-fold zero at z=−1 appeared as a single marker and the multiplicity was invisible. Repeated roots now render as nested rings. No unit test would have caught this — the values were all correct; only the picture was misleading. A reminder that "the tests pass" and "the app communicates the right thing" are different claims.

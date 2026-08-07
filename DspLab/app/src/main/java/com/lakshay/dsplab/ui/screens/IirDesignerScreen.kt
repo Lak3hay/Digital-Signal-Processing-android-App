@@ -120,6 +120,16 @@ fun IirDesignerScreen() {
             zeros = if (method == IirMethod.BILINEAR)
                 zpk.zeros.map { it.re to it.im } else emptyList()
         )
+        if (method == IirMethod.BILINEAR) {
+            Text(
+                "$order poles in conjugate pairs, and all $order zeros stacked at " +
+                    "z = ${if (effectiveKind == IirKind.LOWPASS) "-1" else "+1"} " +
+                    "(drawn as nested rings, since they are coincident). Those zeros are what " +
+                    "force the response to vanish at " +
+                    "${if (effectiveKind == IirKind.LOWPASS) "Nyquist" else "DC"}.",
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
 
         SectionTitle("Impulse response")
         TimePlot(
