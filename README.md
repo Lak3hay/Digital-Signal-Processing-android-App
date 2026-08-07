@@ -240,6 +240,9 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 | `Dft.forward` | `dft_offbin_N-64_fs-8000_v1_2026-08-07` | 1e-13 | **2.56e-16** | ✓ |
 | `Dft.forward` | `dft_twotone_N-64_fs-8000_v1_2026-08-07` | 1e-13 | **4.64e-16** | ✓ |
 | `Dft.inverse` | all four above (fed MATLAB's spectrum) | 1e-12 | **1.12e-15** | ✓ |
+| `Fft.forwardDit` | all 6 power-of-two fixtures | 1e-13 | **5.35e-16** | ✓ |
+| `Fft.forwardDif` | all 6 power-of-two fixtures | 1e-13 | **5.20e-16** | ✓ |
+| `Fft.inverse` | all 6 (fed MATLAB's spectrum) | 1e-12 | **9.18e-16** | ✓ |
 
 Error-vs-N sweep for the round trip (`DftTest`), confirming machine-precision behaviour rather than a flat floor:
 
@@ -248,6 +251,14 @@ Error-vs-N sweep for the round trip (`DftTest`), confirming machine-precision be
 | max err | 5.6e-17 | 2.8e-16 | 2.5e-16 | 6.7e-16 | 8.9e-16 | 1.1e-15 | 2.0e-15 |
 
 Error rises roughly with accumulated rounding as N grows and never plateaus at a macroscopic value — which is the check that would have caught a structural bug.
+
+FFT-vs-naive-DFT relative error across N (`FftTest`):
+
+| N | 8 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 |
+|---|---|---|---|---|---|---|---|---|
+| rel. err | 1.0e-16 | 4.3e-16 | 2.5e-16 | 3.8e-16 | 7.1e-16 | 8.2e-16 | 1.2e-15 | 1.7e-15 |
+
+**The FFT is more accurate than the naive DFT, not just faster.** Measured against MATLAB at N=1024: FFT 2.644e-16, naive DFT 6.023e-16. The FFT accumulates rounding over log₂(1024)=10 butterfly stages, while the naive DFT sums 1024 terms per bin. This is asserted as a test, not just noted.
 
 **Convention confirmed empirically, not assumed:** the complex-exponential fixture `exp(+j2πk₀n/N)` with k₀=5, N=32 transforms to a peak at **bin 5** (not bin 27) of magnitude **exactly 32.0** (not 1.0). That single fixture pins down both the exponent sign and the absence of forward scaling, against MATLAB.
 

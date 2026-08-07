@@ -77,6 +77,34 @@ emit(outDir, sprintf('dft_offbin_N-%d_fs-%d_v1_%s.json', N, fs, stamp), ...
      sprintf('off-bin tone %.1f Hz (between bins) -- leakage case, N=%d, fs=%d', f0, N, fs), ...
      N, fs, mlver, stamp);
 
+% ---------------------------------------------------------------------------
+% Case 5: large power-of-two, real. Exercises the radix-2 FFT at a size where
+% the naive O(N^2) DFT would be slow, and where FFT error (log2(N) stages)
+% should be *smaller* than naive DFT error (N summed terms).
+% ---------------------------------------------------------------------------
+N = 1024; fs = 8000;
+n = (0:N-1)';
+x = cos(2*pi*440*n/fs) + 0.4*cos(2*pi*1750*n/fs) + 0.15*cos(2*pi*3100*n/fs);
+emit(outDir, sprintf('fft_radix2_N-%d_fs-%d_sig-3tone_v1_%s.json', N, fs, stamp), ...
+     x, fft(x), ...
+     'fft(three-tone real signal)', ...
+     sprintf('real 3-tone 440/1750/3100 Hz, N=%d, fs=%d -- large radix-2 case', N, fs), ...
+     N, fs, mlver, stamp);
+
+% ---------------------------------------------------------------------------
+% Case 6: power-of-two complex chirp. Complex input at radix-2 length, so the
+% FFT's complex path is checked against MATLAB rather than only against our
+% own naive DFT.
+% ---------------------------------------------------------------------------
+N = 256; fs = 8000;
+n = (0:N-1)';
+x = exp(1j*2*pi*(50*(n/fs) + 0.5*4000*(n/fs).^2));
+emit(outDir, sprintf('fft_radix2_N-%d_fs-%d_sig-complexchirp_v1_%s.json', N, fs, stamp), ...
+     x, fft(x), ...
+     'fft(exp(1j*2*pi*(50*t + 0.5*4000*t.^2)))', ...
+     sprintf('complex quadratic-phase chirp, N=%d, fs=%d', N, fs), ...
+     N, fs, mlver, stamp);
+
 fprintf('\nDone.\n');
 
 

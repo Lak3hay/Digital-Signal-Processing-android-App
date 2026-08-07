@@ -275,6 +275,24 @@ The one that caught it: **the DFT of `[0,1,0,0]` must be `[1, -j, -1, +j]`**, ha
 
 The practical consequence: with that bug, every magnitude spectrum in the app would look perfectly correct, and only the phase would be silently conjugated. Magnitude plots cannot catch it. This is the concrete reason DEVELOPMENT.md insists on the hand-computable case rather than "the plot looks right."
 
+**A permutation bug hides from every energy and symmetry check.** Second mutation result, from the FFT on 2026-08-07.
+
+Deleting the bit-reversal step from the DIT FFT — a real and common bug — was caught by only 6 of 16 tests. What missed it, and why:
+
+| Test | Why it missed |
+|---|---|
+| Parseval energy | Bit-reversal is a **permutation**; shuffling bins conserves energy exactly |
+| Impulse at n=0 → all ones | The correct answer is all ones, and any permutation of all-ones is all-ones |
+| Constant → impulse at k=0 | Bin 0 maps to itself under bit-reversal |
+| 2-point FFT | Bit-reversal at N=2 *is* the identity |
+| Single sample | N=1, nothing to permute |
+
+Everything that caught it was a **cross-implementation comparison** — DIT vs naive DFT, DIF vs DIT, the error-vs-N sweep. That is the concrete payoff for writing the slow O(N²) DFT first: it is the only thing that can detect an output permutation.
+
+General lesson across both mutations: **invariants (energy, symmetry, linearity) are weak detectors.** They hold for whole families of wrong answers. Only a value compared against an independently-derived one — by hand or by another implementation — pins the answer down.
+
+**Why the FFT is more accurate than the naive DFT.** Counter-intuitive but measured: at N=1024 against MATLAB, the radix-2 FFT had relative error 2.6e-16 against the naive DFT's 6.0e-16. The FFT accumulates rounding through log₂(N)=10 butterfly stages; the naive DFT sums N=1024 products into each bin, so its error grows roughly with N rather than log N. The fast algorithm is the numerically better one — it is not a speed-for-accuracy trade.
+
 **DFT scaling.** MATLAB's `fft` applies **no** normalization; `ifft` applies `1/N`:
 
 $$X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N} \qquad x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]\, e^{+j2\pi kn/N}$$

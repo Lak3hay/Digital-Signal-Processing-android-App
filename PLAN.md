@@ -60,8 +60,13 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       **Mutation-checked:** flipping the exponent sign was caught by only 1 of 12 tests (the hand-derived `[0,1,0,0]` → `[1,-j,-1,+j]` case). Recorded in `CONCEPTS.md`.
       **MATLAB cross-check passed** (1B.2): rel. error ≤ 1.05e-15 across 4 fixtures. **All five verification steps complete.**
 - [ ] **1A.2b** `Complex.kt` — created alongside 1A.2 (data class, arithmetic, `abs`, `phase`, `expJ`).
-- [ ] **1A.3** `Fft.kt` — radix-2 DIT **and** DIF, bit-reversal
-      *Done when:* both agree with naive DFT at N = 8, 16, 64, 256 **and** error-vs-N sweep confirms machine precision.
+- [x] **1A.3** `Fft.kt` — radix-2 DIT **and** DIF, bit-reversal *(2026-08-07)*
+      *Done:* 16 unit tests + 5 MATLAB fixture tests green. DIT and DIF each agree with the naive DFT at N = 1…256, and with each other to N = 1024.
+      Error-vs-N sweep (FFT vs DFT, relative): `1.0e-16` at N=8 → `1.7e-15` at N=1024 — machine precision throughout.
+      MATLAB cross-check: rel. error ≤ `5.4e-16` across all six power-of-two fixtures, both variants.
+      **At N=1024 the FFT beats the naive DFT for accuracy** (2.64e-16 vs 6.02e-16) — log₂N stages vs N summed terms. Empirically confirmed, not just asserted.
+      **Mutation-checked:** removing bit-reversal was caught by 6 of 16 tests — every cross-implementation comparison caught it, while Parseval and the impulse/DC cases did not. Recorded in `CONCEPTS.md`.
+      Non-power-of-two and empty inputs rejected with named errors.
 - [ ] **1A.4** `Windows.kt` — rectangular, Hamming, Hann, Blackman
       *Done when:* coefficients match MATLAB; **symmetric-vs-periodic convention resolved and documented**.
 - [ ] **1A.5** `Goertzel.kt` — single-bin detection
