@@ -293,6 +293,29 @@ General lesson across both mutations: **invariants (energy, symmetry, linearity)
 
 **Why the FFT is more accurate than the naive DFT.** Counter-intuitive but measured: at N=1024 against MATLAB, the radix-2 FFT had relative error 2.6e-16 against the naive DFT's 6.0e-16. The FFT accumulates rounding through log₂(N)=10 butterfly stages; the naive DFT sums N=1024 products into each bin, so its error grows roughly with N rather than log N. The fast algorithm is the numerically better one — it is not a speed-for-accuracy trade.
 
+**Goertzel: the phase factor that is invisible on-bin.** Found by a failing test on 2026-08-07.
+
+The Goertzel resonator has transfer function $H(z) = \frac{1 - e^{-j\omega}z^{-1}}{1 - 2\cos(\omega)z^{-1} + z^{-2}} = \frac{1}{1 - e^{j\omega}z^{-1}}$, so its impulse response is $h[n] = e^{j\omega n}$. Convolution therefore leaves a leading phase factor:
+
+$$y[N] = \sum_{m=0}^{N-1} x[m]\,e^{j\omega(N-m)} = e^{j\omega N} X(\omega)$$
+
+**That factor is unity only when $\omega N$ is a multiple of $2\pi$ — i.e. only exactly on a DFT bin.** So an implementation that omits the correction is exactly right at every integer bin and quietly wrong everywhere else. Worse, $|e^{j\omega N}| = 1$, so **magnitude is unaffected** and any detector looking only at $|X|$ — including the DTMF test here — passes regardless.
+
+Seven integer-bin tests passed against the broken version. Only the off-bin test, comparing the *complex* value against a direct sum at that exact frequency, caught it. Same lesson as the DFT sign flip: magnitudes hide phase errors.
+
+Two further gotchas:
+
+- **Evaluate at n = N, not n = N−1.** The recurrence must run one step past the data with a zero input. Stopping early leaves the answer short by $e^{+j2\pi k/N}$ — which is *also* unity at k=0, so the error again survives casual testing. Hand-checked: x=[0,1,0,0], k=1, N=4 gives −1 instead of −j.
+- **MATLAB's `goertzel` is 1-based:** `goertzel(x, k+1)` corresponds to `fft` bin `k`.
+
+**Goertzel degrades at large N — it is not a general FFT substitute.** Its poles sit exactly *on* the unit circle, making the recurrence marginally stable, so rounding accumulates instead of decaying. Measured in MATLAB's own implementation against `fft`:
+
+| N | 8 | 64 | 512 | 4096 | 32768 |
+|---|---|---|---|---|---|
+| rel. error | 2.7e-15 | 2.7e-14 | 3.2e-13 | 3.2e-11 | 1.9e-9 |
+
+Our implementation tracks this closely (1.6e-13 absolute at N=64 against MATLAB's 4.7e-13). This is a property of the algorithm, not a bug — but it means Goertzel belongs on short blocks (DTMF uses N=205) and the FFT belongs everywhere else. Contrast the FFT, whose error *falls* relative to the naive DFT as N grows.
+
 **DFT scaling.** MATLAB's `fft` applies **no** normalization; `ifft` applies `1/N`:
 
 $$X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N} \qquad x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]\, e^{+j2\pi kn/N}$$

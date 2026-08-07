@@ -73,8 +73,12 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       Also pinned: `hann(1)=hamming(1)=blackman(1)=1` (N−1 divisor is zero); MATLAB's Blackman uses 0.42/0.5/0.08, not the exact 7938/18608 form (differ by 9.7e-3).
       **Negative control:** each fixture is also checked against the *opposite* convention and must fail — 12 of 16 discriminate, confirming the comparison is not vacuous.
       *Deferred:* Kaiser window (needs modified Bessel I₀) — add when FIR design calls for adjustable sidelobes.
-- [ ] **1A.5** `Goertzel.kt` — single-bin detection
-      *Done when:* matches the corresponding DFT bin; DTMF tone detection demo works.
+- [x] **1A.5** `Goertzel.kt` — single-bin detection *(2026-08-07)*
+      *Done:* 11 tests green. Matches the DFT at **every** bin for N ∈ {1,2,5,8,16,37,64}; worst error 1.55e-13 at N=64.
+      DTMF works: digit '1' gives 697 Hz → 103.2 (next 5.3) and 1209 Hz → 103.3 (next 9.3).
+      Also: arbitrary (off-bin) frequencies, and an O(N) `magnitudeSquared` power form.
+      **Bug found by test:** the resonator returns `e^{jwN}·X(w)`; that factor is unity only on-bin, so 7 integer-bin tests plus the magnitude-only DTMF test all passed while off-bin was wrong. Fixed and written up in `CONCEPTS.md` + `MISTAKES.md`.
+      **Known limit, verified against MATLAB's own `goertzel`:** poles sit on the unit circle, so error grows with N (rel. 2.7e-15 at N=8 → 1.9e-9 at N=32768). Goertzel is for short blocks; the FFT is for everything else.
 - [ ] **1A.6** `FirDesign.kt` — windowed-sinc + frequency sampling
       *Done when:* matches MATLAB `fir1`; **`fir1` Nyquist-normalization trap resolved**; linear phase verified.
 - [ ] **1A.7** `IirDesign.kt` — Butterworth prototype → impulse invariance + bilinear transform
