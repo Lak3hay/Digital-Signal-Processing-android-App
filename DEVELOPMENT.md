@@ -15,6 +15,7 @@
 | `README.md` | Living record of everything. Append at the end of every session. |
 | `CONCEPTS.md` | **All** Android/Kotlin/DSP explanations go here, not into chat replies. |
 | `MISTAKES.md` | Append-only error log. Never edit or delete past entries. |
+| `DEMO.md` | Demonstration walkthrough with the measured numbers to quote. |
 
 ## Commands
 

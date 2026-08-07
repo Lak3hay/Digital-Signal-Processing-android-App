@@ -35,14 +35,42 @@ The distinguishing commitment: **every DSP kernel is proven correct against MATL
 
 ### Syllabus → app mapping
 
-| Syllabus unit | App screen | CO | Status |
-|---|---|---|---|
-| Review of signals and systems | Signal Generator | CO-1 | Not started |
-| DFT & properties, IDFT, linear filtering via DFT, radix-2 DIT/DIF, Goertzel | DFT/FFT Explorer | CO-2 | Not started |
-| Linear phase FIR, windowing, frequency sampling, zero locations | FIR Designer | CO-3 | Not started |
-| IIR from analog: impulse invariance, bilinear transform, matched z | IIR Designer | CO-3 | Not started |
-| Decimation by D, interpolation by I, rational I/D conversion | Multirate | CO-4 | Not started |
-| DSP processors: TMS C6xxx, Harvard, pipelining, MAC | Processors (reference) | — | Not started |
+### Syllabus coverage, with evidence
+
+Every syllabus topic, where it is implemented, where it is demonstrated, and what proves it correct. Nothing in this table is claimed without a test or a screenshot behind it.
+
+| Syllabus topic | CO | Implementation | Screen | Verification evidence |
+|---|---|---|---|---|
+| Review of signals and systems | CO-1 | `SignalGen.kt` | Signal Generator | 13 tests. Hand-derived values for sine/square/sawtooth; chirp verified by **sweep rate** across 8 blocks; noise spectrum flat to 0.7% |
+| The DFT and its properties | CO-2 | `Dft.kt` | DFT/FFT Explorer | 12 tests + 5 fixtures. Linearity, conjugate symmetry, Parseval; MATLAB ≤ 1.05e-15 |
+| Inverse DFT | CO-2 | `Dft.inverse` | DFT/FFT Explorer | Round-trip ≤ 2.0e-15; inverse verified against MATLAB's *own* spectrum |
+| Radix-2 FFT, DIT **and** DIF | CO-2 | `Fft.kt` | DFT/FFT Explorer | 16 tests + 5 fixtures. DIT ≡ DIF ≡ naive DFT to N=1024; **FFT is more accurate than the naive DFT** (2.6e-16 vs 6.0e-16 at N=1024) |
+| Goertzel algorithm | CO-2 | `Goertzel.kt` | DFT/FFT Explorer | 11 tests. Matches the DFT at **every** bin; DTMF digit '1' detected at 697/1209 Hz |
+| Windowing and spectral leakage | CO-2/3 | `Windows.kt` | DFT/FFT Explorer | 14 tests + 4 fixtures, **both** symmetric and periodic conventions, ≤ 6.7e-16. Hann suppresses far sidelobes ~199,000× |
+| Linear-phase FIR, zero locations | CO-3 | `FirDesign.kt` | FIR Designer | Linear phase verified directly: residual imaginary part < 1e-9 after removing e^{−jωM} |
+| FIR design by windowing | CO-3 | `FirDesign.kt` | FIR Designer | 16 tests + 18 fixtures (4 types × 4 windows × scaled/noscale) vs `fir1`, ≤ 4.4e-16 |
+| FIR design by frequency sampling | CO-3 | `FirDesign.frequencySampling` | FIR Designer | Exact interpolation at all N sample points asserted |
+| IIR from analog — bilinear transform | CO-3 | `IirDesign.kt` | IIR Designer | 6 fixtures vs `butter`, ≤ 2.7e-15. **Prewarping negative control:** 1.1e-16 with, 9.0e-01 without |
+| IIR from analog — impulse invariance | CO-3 | `IirDesign.kt` | IIR Designer | 4 fixtures vs `impinvar`, ≤ 1.5e-16; hand-verified at order 1 |
+| FIR structures — direct, cascade | CO-3 | `Filter.kt` | IIR Designer | Impulse returns coefficients **exactly** (tol 0.0) |
+| IIR structures — direct I/II, cascade | CO-3 | `Filter.kt` | IIR Designer | 13 tests. DF-I ≡ DF-II ≡ cascade biquads to 1.5e-14 at order 8 |
+| Decimation by D | CO-4 | `Multirate.kt` | Multirate | **Aliasing control both ways:** 3 kHz folds to 1 kHz unfiltered; rms 0.7071 → 0.00323 filtered |
+| Interpolation by I | CO-4 | `Multirate.kt` | Multirate | Zero-stuffing puts **exactly 0.5000** of energy in the image; filter cuts it to 7e-6 |
+| Rational I/D, cascade equivalence | CO-4 | `Multirate.resample` | Multirate | 3/2 conversion holds an 800 Hz tone; one combined filter, not two |
+| DSP processors, architectures | — | — | Processors | Reference screen: Harvard, MAC, pipelining, fixed vs floating point, TMS320C6xxx, circular + bit-reversed addressing |
+
+**Syllabus topics deliberately deferred**, recorded rather than silently dropped: radix-4 and split-radix FFT, chirp z-transform, quantisation effects and limit cycles, lattice/lattice-ladder structures, filter banks / QMF / subband coding / transmultiplexers, oversampling A-D and D-A. Radix-2 fully satisfies CO-2; the rest are additive. See `PLAN.md`.
+
+### Original syllabus-to-screen mapping
+
+| Syllabus unit | App screen | CO |
+|---|---|---|
+| Review of signals and systems | Signal Generator | CO-1 |
+| DFT & properties, IDFT, radix-2 DIT/DIF, Goertzel | DFT/FFT Explorer | CO-2 |
+| Linear phase FIR, windowing, frequency sampling, zero locations | FIR Designer | CO-3 |
+| IIR from analog: impulse invariance, bilinear transform | IIR Designer | CO-3 |
+| Decimation by D, interpolation by I, rational I/D conversion | Multirate | CO-4 |
+| DSP processors: TMS C6xxx, Harvard, pipelining, MAC | Processors (reference) | — |
 
 **Syllabus topics consciously deferred** (tracked in `PLAN.md`, not silently dropped): radix-4 and split-radix FFT, chirp z-transform, quantization effects and limit cycles, lattice structures, filter banks / QMF / subband coding. Radix-2 fully satisfies CO-2; the rest are additive if time allows.
 
@@ -187,6 +215,27 @@ This is what makes the verification discipline affordable. If checking a filter 
 
 ---
 
+## 5b. Submission artifacts
+
+| Artifact | Location |
+|---|---|
+| **Release APK** | `dist/DspLab_v1.0_EC1305_minSdk26_2026-08-07.apk` — 0.95 MB, signed, minified |
+| Demo walkthrough | `DEMO.md` |
+| Screenshots | `docs/screenshots/` — 8 images, named by CO and device |
+| Syllabus coverage | §2 of this file |
+| Test evidence | `.\gradlew.bat test` → 155 tests, 0 failures |
+
+**Release signing.** The keystore lives at `D:\Android\keystores\dsplab-release.jks`, deliberately **outside** the repository, and its credentials are in `DspLab/keystore.properties`, which is gitignored. A fresh clone therefore still builds — it just cannot produce a signed release until those are recreated. Regenerate with:
+
+```powershell
+keytool -genkeypair -v -keystore D:\Android\keystores\dsplab-release.jks `
+  -alias dsplab -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**The APK is a build output and is gitignored**, like any other. Rebuild it with `.\gradlew.bat assembleRelease`.
+
+R8 shrinking is **on** for release (0.95 MB against 11.2 MB debug, an 11× reduction). Minification can break things that only appear at runtime, so the release build was installed on the phone and every screen walked before being called done.
+
 ## 6. Building and running
 
 ```powershell
@@ -277,8 +326,8 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | DSP core kernels | 1A | **COMPLETE** — 155 tests, 0 failures |
 | MATLAB fixture pipeline | 1B | **COMPLETE** — 50 fixtures, all verified |
 | Six screens | 1C | **COMPLETE** — all six confirmed rendering on the phone; screenshots in `docs/screenshots/` |
-| Live microphone | 2 | Not started *(pre-agreed cut line)* |
-| Submission polish | 3 | Not started |
+| Live microphone | 2 | **Not built** — the pre-agreed cut line. `Filter.Streaming` exists and is tested for block-wise processing, so the foundation is in place. |
+| Submission polish | 3 | **COMPLETE** — coverage table, `DEMO.md`, signed release APK |
 
 ---
 
@@ -425,3 +474,20 @@ Each screen was navigated to via `adb input tap` and captured. Screenshots are i
 | Processors | Reference text across all six architecture topics |
 
 **One bug found only by looking.** Coincident zeros were drawn on top of one another, so a Butterworth lowpass's n-fold zero at z=−1 appeared as a single marker and the multiplicity was invisible. Repeated roots now render as nested rings. No unit test would have caught this — the values were all correct; only the picture was misleading. A reminder that "the tests pass" and "the app communicates the right thing" are different claims.
+
+### 2026-08-07 — PHASE 3 COMPLETE: submission ready
+
+**Built:**
+- **Syllabus coverage table** (§2): 17 topics, each mapped to implementation file, screen, and the specific measured evidence behind it. Deferred topics listed explicitly.
+- **`DEMO.md`**: an 8–10 minute walkthrough with ★ priorities, the exact numbers to quote, expected questions, and a troubleshooting table.
+- **Signed release APK**, `dist/DspLab_v1.0_EC1305_minSdk26_2026-08-07.apk`.
+
+**Verified:**
+- Release APK is **0.95 MB against 11.2 MB debug** — an 11× reduction from R8.
+- Signature confirmed via `apksigner verify --print-certs`.
+- **Installed and run on the phone**, all six screens walked, no exceptions from the package. Minification breaks things that only surface at runtime, so a shrunk build that was never executed would not have been evidence of anything.
+- `versionName=1.0`, `minSdk=26`, `targetSdk=37` confirmed from `dumpsys package`.
+
+**A stale-documentation bug fixed.** The syllabus mapping table in §2 still read "Not started" on every row while the entire app was built and tested. It had been written during planning and never revisited — precisely the failure DEVELOPMENT.md §2.1 warns about, where two places claim different things and the wrong one is the readable one. Replaced with the evidence-bearing coverage table.
+
+**Project status:** Phases 0, 1 and 3 complete. Phase 2 (live microphone) remains the pre-agreed cut line and was not built.

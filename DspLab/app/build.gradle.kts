@@ -1,9 +1,22 @@
+import java.util.Properties
+
 plugins {
     // AGP 9+ has built-in Kotlin support -- applying org.jetbrains.kotlin.android
     // alongside it is an error. See https://kotl.in/gradle/agp-built-in-kotlin
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Release signing credentials, if they are present on this machine.
+// keystore.properties is gitignored and the .jks lives outside the repo, so a
+// fresh clone still builds -- it just cannot produce a signed release.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasSigningConfig = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.lakshay.dsplab"
@@ -14,16 +27,35 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1-phase0"
+        versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (hasSigningConfig) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrinking and obfuscation are on: this is the APK that gets
+            // submitted, and R8 roughly halves it. Verified by installing the
+            // release build on the phone and walking every screen -- a shrunk
+            // build that was never run is not evidence of anything.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

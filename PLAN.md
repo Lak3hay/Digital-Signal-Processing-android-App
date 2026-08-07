@@ -159,10 +159,14 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 ## Phase 3 — Submission polish
 
-- [ ] **3.1** `README.md` final pass — complete project record
-- [ ] **3.2** Syllabus coverage table: every unit → screen → verification evidence
-- [ ] **3.3** Demo script / screenshots
-- [ ] **3.4** Release APK
+- [x] **3.1** `README.md` final pass *(2026-08-07)* — stale "Not started" statuses corrected (they claimed nothing was built while everything was); submission-artifacts section added.
+- [x] **3.2** Syllabus coverage table — **17 topics**, each mapped to its implementation file, its screen, and the specific measured evidence that proves it. Deferred topics listed explicitly rather than omitted.
+- [x] **3.3** `DEMO.md` — 8–10 minute walkthrough with ★ priorities, the exact numbers to quote, anticipated questions (including "what's the weakest point"), and a troubleshooting table. 8 screenshots in `docs/screenshots/`.
+- [x] **3.4** Release APK — **signed, minified, 0.95 MB** (vs 11.2 MB debug, an 11× reduction via R8). Keystore lives outside the repo; `keystore.properties` is gitignored.
+      **Verified by running it, not just building it:** installed on the phone, all six screens walked, no exceptions. A shrunk build that was never executed is not evidence.
+      Artifact: `dist/DspLab_v1.0_EC1305_minSdk26_2026-08-07.apk`
+
+**PHASE 3 COMPLETE.**
 
 ---
 
