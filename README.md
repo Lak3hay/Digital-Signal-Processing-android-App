@@ -244,6 +244,8 @@ Documented in `CONCEPTS.md` and **asserted in tests rather than assumed**. When 
 | `Fft.forwardDif` | all 6 power-of-two fixtures | 1e-13 | **5.20e-16** | ✓ |
 | `Fft.inverse` | all 6 (fed MATLAB's spectrum) | 1e-12 | **9.18e-16** | ✓ |
 | `Windows.*` | 16 fixtures: 4 windows × N∈{33,64} × both conventions | 1e-13 | **6.66e-16** | n/a |
+| `Goertzel` | vs MATLAB-verified `Dft`, every bin, N ∈ {1,2,5,8,16,37,64} | 1e-10 | **1.55e-13** | grows with N (see note) |
+| `FirDesign.*` | 18 fixtures: 4 types × 4 windows × scaled/noscale | 1e-12 | **4.44e-16** | n/a |
 
 Error-vs-N sweep for the round trip (`DftTest`), confirming machine-precision behaviour rather than a flat floor:
 
@@ -270,8 +272,8 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | Feature | Phase | Status |
 |---|---|---|
 | Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
-| DSP core kernels | 1A | Not started |
-| MATLAB fixture pipeline | 1B | Not started |
+| DSP core kernels | 1A | **6 of 9 done** — Complex, Dft, Fft (DIT+DIF), Windows, Goertzel, FirDesign. Remaining: IirDesign, Filter, Multirate. |
+| MATLAB fixture pipeline | 1B | **Working** — 40 fixtures, all verified |
 | Six screens | 1C | Not started |
 | Live microphone | 2 | Not started *(pre-agreed cut line)* |
 | Submission polish | 3 | Not started |

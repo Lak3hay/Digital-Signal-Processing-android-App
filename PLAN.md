@@ -79,8 +79,14 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       Also: arbitrary (off-bin) frequencies, and an O(N) `magnitudeSquared` power form.
       **Bug found by test:** the resonator returns `e^{jwN}·X(w)`; that factor is unity only on-bin, so 7 integer-bin tests plus the magnitude-only DTMF test all passed while off-bin was wrong. Fixed and written up in `CONCEPTS.md` + `MISTAKES.md`.
       **Known limit, verified against MATLAB's own `goertzel`:** poles sit on the unit circle, so error grows with N (rel. 2.7e-15 at N=8 → 1.9e-9 at N=32768). Goertzel is for short blocks; the FFT is for everything else.
-- [ ] **1A.6** `FirDesign.kt` — windowed-sinc + frequency sampling
-      *Done when:* matches MATLAB `fir1`; **`fir1` Nyquist-normalization trap resolved**; linear phase verified.
+- [x] **1A.6** `FirDesign.kt` — windowed-sinc + frequency sampling *(2026-08-07)*
+      *Done:* 16 unit tests + 4 fixture tests green. All **18 MATLAB fixtures** (4 types × 4 windows × scaled/noscale) match to **≤ 4.4e-16**.
+      **Nyquist trap resolved:** cutoffs normalised to Nyquist (1.0 = fs/2), measured via the −6 dB point (0.51 at Wn·π vs 0.014 at Wn·2π). Parameter named `cutoffNormalized`; `lowpassHz(...)` provided for Hz callers.
+      **Second trap found:** `fir1` scales by default, and the reference point differs per type — DC (lowpass/bandstop), Nyquist (highpass), band centre (bandpass). Both variants fixtured.
+      Linear phase verified directly: residual imaginary part after removing `e^{-jwM}` is < 1e-9.
+      **Type II constraint:** odd-order highpass/bandstop rejected with an explanatory error (MATLAB silently bumps the order — a documented, deliberate divergence).
+      **Bug found by test:** frequency sampling with even N — half-integer group delay makes the spectrum anti-conjugate-symmetric, so `.re` returned ~1e-16. Fixed by explicit conjugate mirroring.
+      Negative controls: wrong window → 2.7e-3 error vs 5.6e-17; all 9 scaled/noscale pairs differ.
 - [ ] **1A.7** `IirDesign.kt` — Butterworth prototype → impulse invariance + bilinear transform
       *Done when:* matches MATLAB `butter`; pole locations verified; frequency warping accounted for.
 - [ ] **1A.8** `Filter.kt` — direct form I/II, cascade biquads

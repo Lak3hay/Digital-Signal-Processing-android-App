@@ -156,6 +156,73 @@ for wi = 1:numel(winTypes)
     end
 end
 
+% ---------------------------------------------------------------------------
+% FIR designs via fir1. Cutoffs are NYQUIST-normalised (1.0 == fs/2).
+% Both scaled (default) and 'noscale' are emitted: the default normalises gain
+% to 1 at the type's natural reference point, and a design that matched only
+% the unscaled form would be silently wrong by a constant factor.
+% Highpass and bandstop use EVEN orders only -- odd order gives an even-length
+% symmetric filter, which has a forced zero at Nyquist and cannot pass it.
+% ---------------------------------------------------------------------------
+firCases = { ...
+    struct('name','lowpass',  'order',20, 'wn',0.3,        'mode','',     'win','hamming'), ...
+    struct('name','lowpass',  'order',40, 'wn',0.6,        'mode','',     'win','hamming'), ...
+    struct('name','lowpass',  'order',21, 'wn',0.25,       'mode','',     'win','hamming'), ...
+    struct('name','highpass', 'order',20, 'wn',0.4,        'mode','high', 'win','hamming'), ...
+    struct('name','bandpass', 'order',30, 'wn',[0.3 0.6],  'mode','',     'win','hamming'), ...
+    struct('name','bandstop', 'order',30, 'wn',[0.3 0.6],  'mode','stop', 'win','hamming'), ...
+    struct('name','lowpass',  'order',20, 'wn',0.3,        'mode','',     'win','hann'), ...
+    struct('name','lowpass',  'order',20, 'wn',0.3,        'mode','',     'win','blackman'), ...
+    struct('name','lowpass',  'order',20, 'wn',0.3,        'mode','',     'win','rectangular') ...
+};
+
+for ci = 1:numel(firCases)
+    c = firCases{ci};
+    L = c.order + 1;
+    switch c.win
+        case 'hamming',     wv = hamming(L);
+        case 'hann',        wv = hann(L);
+        case 'blackman',    wv = blackman(L);
+        case 'rectangular', wv = ones(L,1);
+    end
+
+    for scIdx = 1:2
+        if scIdx == 1
+            scName = 'scaled';
+            if isempty(c.mode)
+                b = fir1(c.order, c.wn, wv);
+                callStr = sprintf('fir1(%d,%s,%s(%d))', c.order, mat2str(c.wn), c.win, L);
+            else
+                b = fir1(c.order, c.wn, c.mode, wv);
+                callStr = sprintf('fir1(%d,%s,''%s'',%s(%d))', c.order, mat2str(c.wn), c.mode, c.win, L);
+            end
+        else
+            scName = 'noscale';
+            if isempty(c.mode)
+                b = fir1(c.order, c.wn, wv, 'noscale');
+                callStr = sprintf('fir1(%d,%s,%s(%d),''noscale'')', c.order, mat2str(c.wn), c.win, L);
+            else
+                b = fir1(c.order, c.wn, c.mode, wv, 'noscale');
+                callStr = sprintf('fir1(%d,%s,''%s'',%s(%d),''noscale'')', c.order, mat2str(c.wn), c.mode, c.win, L);
+            end
+        end
+
+        if numel(c.wn) == 1
+            wnTag = sprintf('wn-%g', c.wn);
+        else
+            wnTag = sprintf('wn-%g-%g', c.wn(1), c.wn(2));
+        end
+
+        emitVector(outDir, ...
+            sprintf('fir_%s_ord-%d_%s_win-%s_%s_v1_%s.json', ...
+                    c.name, c.order, wnTag, c.win, scName, stamp), ...
+            b, callStr, ...
+            sprintf('fir1 %s, order %d, cutoff %s (Nyquist-normalised), %s window, %s', ...
+                    c.name, c.order, mat2str(c.wn), c.win, scName), ...
+            L, scName, mlver, stamp);
+    end
+end
+
 fprintf('\nDone.\n');
 
 

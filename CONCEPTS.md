@@ -328,6 +328,37 @@ Each fixture carries its declared convention in its own config block, and the te
 
 **Frequency normalization in `fir1`.** MATLAB's `fir1(n, Wn)` takes `Wn` normalized so that **`1.0` = Nyquist = fs/2**. So a 1 kHz cutoff at fs = 8 kHz is `Wn = 0.25`, not `0.125`. Three plausible conventions collide here — Hz, rad/sample (`ω = 2πf/fs`, Nyquist at π), and MATLAB's normalized form. A cutoff off by exactly 2× is this.
 
+Confirmed against R2025a on 2026-08-07 by measuring where the half-gain point actually falls: |H| at ω = Wn·π is 0.51 (the −6 dB point), while at ω = Wn·2π it is 0.014, deep in the stopband. The API therefore names the parameter `cutoffNormalized` and offers `lowpassHz(order, cutoffHz, sampleRateHz, …)` for callers who would rather not convert.
+
+**`fir1` also scales by default, and the reference point depends on the filter type.** This is a second trap sitting behind the first: a design can have exactly the right shape and still be wrong by a constant factor.
+
+| Type | Ideal h[n] before windowing | Normalized to unit gain at |
+|---|---|---|
+| Lowpass | `Wn·sinc(Wn(n−M))` | DC — `sum(b) = 1` |
+| Highpass | `δ[n−M] − lowpass` | Nyquist — `sum(b[n]·(−1)ⁿ) = 1` |
+| Bandpass | `W2·sinc(W2(n−M)) − W1·sinc(W1(n−M))` | band centre |
+| Bandstop | `δ[n−M] − bandpass` | DC |
+
+`fir1(…, 'noscale')` gives the raw windowed sinc. Both variants are fixtured here, because matching only one leaves the other free to be wrong.
+
+Other `fir1` facts established by measurement: order N yields **N+1 taps**; the default window is **Hamming symmetric** (matches to 0.000e+00, while periodic differs by 2.4e-2); coefficients are symmetric to exactly 0.0.
+
+**Type II filters cannot be highpass.** An even-length symmetric FIR (odd order, b[n] = b[L−1−n]) has a **forced zero at Nyquist** — the alternating sum giving the Nyquist gain cancels in pairs identically. So highpass and bandstop, which must pass Nyquist, require an *even* order.
+
+MATLAB handles this by silently incrementing the order and issuing a warning. **This project refuses instead**, with an error naming the reason. Quietly returning a filter of different length than requested is worse than explaining why the request is impossible — and in a teaching app the error message is itself the lesson. A deliberate, documented divergence from `fir1`.
+
+**Frequency sampling: the half-integer group delay trap.** Found by a failing test on 2026-08-07.
+
+Frequency sampling imposes a linear-phase ramp `H[k] = A[k]·e^{−j2πkM/N}` with group delay M = (N−1)/2, then inverse-transforms. For **odd** N, M is an integer, `e^{−j2πM} = 1`, the spectrum is conjugate-symmetric and h comes out real.
+
+For **even** N, M is a half-integer and `e^{−j2πM} = −1`, so
+
+$$H[N-k] = -\overline{H[k]}$$
+
+The spectrum is *anti*-conjugate-symmetric, the inverse transform is imaginary, and taking `.re` silently returns approximately zero. The symptom was a designed filter whose response at the sample points was ~1e-16 instead of 1.
+
+The fix is to apply the ramp only up to Nyquist and mirror the upper half by explicit conjugation, forcing a real result by construction. Even-length designs additionally require |H[N/2]| = 0, which is the same Type II constraint as above.
+
 **Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ only by whether the divisor is `N-1` or `N` — a small difference producing a small, easily-rationalised error, which is exactly what makes it dangerous.
 
 Confirmed against MATLAB R2025a on 2026-08-07:
