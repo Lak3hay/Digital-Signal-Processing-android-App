@@ -276,7 +276,7 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
 | DSP core kernels | 1A | **COMPLETE** — 155 tests, 0 failures |
 | MATLAB fixture pipeline | 1B | **COMPLETE** — 50 fixtures, all verified |
-| Six screens | 1C | Not started — next |
+| Six screens | 1C | **Built** — compiles, installs, runs without exceptions. Visual confirmation pending (phone locked). |
 | Live microphone | 2 | Not started *(pre-agreed cut line)* |
 | Submission polish | 3 | Not started |
 
@@ -389,3 +389,22 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 **Approach changed once, deliberately:** second-order sections are built from `Zpk` (zeros and poles carried forward) rather than recovered from coefficients by root-finding. Cascade-vs-direct agreement went from failing to 1.5e-14 at order 8.
 
 **Next:** Phase 1C — Compose Canvas chart primitives, then the six screens.
+
+### 2026-08-07 — Phase 1C: chart primitives, app shell, all six screens
+
+**Built:**
+- `ui/charts/Charts.kt` — `TimePlot`, `SpectrumPlot`, `PoleZeroPlot`, `OverlaySpectrumPlot`. Drawing decimates to a min/max envelope per pixel column, so a 4096-point signal renders correctly (and quickly) into ~1000 pixels without the aliasing that naive subsampling would introduce.
+- `ui/components/Controls.kt` — stateless `ChoiceRow`, `ValueSlider`, `IntSlider`, `InfoCard`. All state is hoisted to the screen.
+- Six screens, one per syllabus unit, plus a module-list shell.
+
+**Design decisions:**
+- **No navigation library.** Six flat screens with no arguments to pass; a single `rememberSaveable` index plus `BackHandler` does the whole job and survives rotation.
+- **No experimental Compose APIs.** `TopAppBar` and `ExposedDropdownMenuBox` are still opt-in, so the header is a plain `Row` and choices use stable `FilterChip`s.
+- **The DFT-vs-FFT race runs on `Dispatchers.Default`.** A 2048-point naive DFT is ~4 million complex operations and would freeze the UI thread outright.
+
+**Verified:**
+- `assembleDebug` and `installDebug` succeed.
+- App launches and is `topResumedActivity`; logcat shows no exceptions from the package.
+
+**Negative result — the phase gate is NOT fully met:**
+- The six screens have **not been visually confirmed on the device**. The phone is locked and asleep; `KEYCODE_WAKEUP`, `KEYCODE_POWER` and `svc power stayon` are all refused (`mWakefulness=Asleep`, `mDreamingLockscreen=true`), so `screencap` returns a black frame. This is the same Xiaomi permission family as the earlier install restriction. **Unlock the phone with the screen on and the capture can be re-run.**

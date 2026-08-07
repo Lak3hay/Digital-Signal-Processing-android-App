@@ -121,16 +121,20 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 ### 1C — UI
 
-- [ ] **1C.1** Compose Canvas chart primitives: `TimePlot`, `SpectrumPlot`, `PoleZeroPlot`
-- [ ] **1C.2** App shell — navigation across six screens
-- [ ] **1C.3** Signal Generator screen (CO-1)
-- [ ] **1C.4** DFT/FFT Explorer (CO-2) — spectrum, windowing/leakage, zero-padding, **naive-vs-FFT timing race**
-- [ ] **1C.5** FIR Designer (CO-3) — window choice, order, cutoff; magnitude/phase; zeros
-- [ ] **1C.6** IIR Designer (CO-3) — impulse invariance vs bilinear side by side; pole-zero
-- [ ] **1C.7** Multirate (CO-4) — decimation/interpolation with before/after spectra
-- [ ] **1C.8** Processors reference screen — TMS C6xxx, Harvard, MAC, pipelining (text/diagrams)
+- [x] **1C.1** Compose Canvas chart primitives *(2026-08-07)* — `TimePlot`, `SpectrumPlot`, `PoleZeroPlot`, `OverlaySpectrumPlot`. Min/max envelope decimation so a 4096-point signal draws correctly into ~1000 pixels; dB option with a −80 dB floor.
+- [x] **1C.2** App shell — six-module list, header, hardware-back handling, `rememberSaveable` so the selection survives rotation. No navigation library: six flat screens with no arguments do not justify one.
+- [x] **1C.3** Signal Generator (CO-1) — 6 waveforms, frequency/amplitude/length, time + spectrum.
+- [x] **1C.4** DFT/FFT Explorer (CO-2) — off-bin tone, window choice, N, Goertzel single-bin readout, **naive-vs-FFT race on `Dispatchers.Default`**.
+- [x] **1C.5** FIR Designer (CO-3) — 4 types × 4 windows, order/cutoff, impulse response, magnitude in dB, group delay. Snaps to even order for highpass/bandstop and explains why.
+- [x] **1C.6** IIR Designer (CO-3) — bilinear vs impulse invariance, **live prewarping arithmetic**, magnitude, pole-zero, impulse response, cascade section count.
+- [x] **1C.7** Multirate (CO-4) — decimate/interpolate/resample with an **anti-alias filter switch** and a live readout of where the tone folds to.
+- [x] **1C.8** Processors reference — Harvard, MAC, pipelining, fixed vs floating point, TMS320C6xxx, DSP addressing modes (circular and bit-reversed, tied back to this codebase).
 
-**PHASE GATE:** every kernel passes its MATLAB fixture test · all six screens render and respond on the phone · `README.md` records the verification results.
+**PHASE GATE — partially met.**
+- [x] Every kernel passes its MATLAB fixture test (155 tests, 0 failures)
+- [x] Builds clean; installs; runs as `topResumedActivity` with no exceptions
+- [x] `README.md` records the verification results
+- [!] **Not yet visually confirmed on the phone.** The device is locked and asleep, and Xiaomi blocks `adb` wake/unlock input, so screenshots come back black. **Needs the phone unlocked with the screen on**, then re-run the capture.
 
 ---
 
