@@ -141,7 +141,31 @@ Read the measured speed-up aloud.
 
 ---
 
-## 6 · Processors — reference (30 s)
+## 6 · Live Audio — CO-1..4 (2 min) ★★★
+
+**The closer.** Everything before this ran on a generated signal; this runs on the room.
+
+1. Tap in. If permission has not been granted, the rationale screen appears — grant it.
+2. Point at the spectrum and spectrogram while talking or tapping the desk.
+
+> "Live microphone at 44.1 kHz, a 2048-point Hann-windowed FFT about 25 times a second. The spectrogram is time across, frequency up, magnitude as colour."
+
+3. ★ **Whistle a rising note.** The trace climbs the spectrogram.
+4. ★★★ Set the filter to **lowpass**, cutoff 1000 Hz, and keep talking.
+
+> "Watch the spectrogram at the moment I switch. Everything above 1000 Hz vanishes and only the low band survives — you can see the exact frame where the filter came on."
+
+5. Sweep the cutoff slider and watch the cliff move.
+
+> "Every tap of that filter is redesigned live by the same `FirDesign` code the FIR Designer screen uses. That's the point worth making: **no new signal processing was written for this screen at all.** The FFT, the windows, the filter design and the filtering are the Phase 1 kernels, just fed from the microphone instead of the generator. If the core is factored right, live audio is a new data source, not new mathematics."
+
+6. Mention the ring buffer if asked about architecture:
+
+> "The audio thread writes into a ring buffer; a coroutine on a background dispatcher reads the latest 2048 samples and does the FFT. The ring buffer is pure Kotlin with no Android imports, so it has its own unit tests — including a concurrency test, because if wraparound scrambled sample order the spectrum would still look completely plausible."
+
+---
+
+## 7 · Processors — reference (30 s)
 
 Scroll through briefly.
 

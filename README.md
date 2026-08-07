@@ -219,7 +219,7 @@ This is what makes the verification discipline affordable. If checking a filter 
 
 | Artifact | Location |
 |---|---|
-| **Release APK** | `dist/DspLab_v1.0_EC1305_minSdk26_2026-08-07.apk` — 0.95 MB, signed, minified |
+| **Release APK** | `dist/DspLab_v1.1_EC1305_minSdk26_2026-08-07.apk` — 0.97 MB, signed, minified |
 | Demo walkthrough | `DEMO.md` |
 | Screenshots | `docs/screenshots/` — 8 images, named by CO and device |
 | Syllabus coverage | §2 of this file |
@@ -326,7 +326,7 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | DSP core kernels | 1A | **COMPLETE** — 155 tests, 0 failures |
 | MATLAB fixture pipeline | 1B | **COMPLETE** — 50 fixtures, all verified |
 | Six screens | 1C | **COMPLETE** — all six confirmed rendering on the phone; screenshots in `docs/screenshots/` |
-| Live microphone | 2 | **Not built** — the pre-agreed cut line. `Filter.Streaming` exists and is tested for block-wise processing, so the foundation is in place. |
+| Live microphone | 2 | **COMPLETE** — permission flow, capture, spectrum, spectrogram, live FIR filtering |
 | Submission polish | 3 | **COMPLETE** — coverage table, `DEMO.md`, signed release APK |
 
 ---
@@ -491,3 +491,30 @@ Each screen was navigated to via `adb input tap` and captured. Screenshots are i
 **A stale-documentation bug fixed.** The syllabus mapping table in §2 still read "Not started" on every row while the entire app was built and tested. It had been written during planning and never revisited — precisely the failure DEVELOPMENT.md §2.1 warns about, where two places claim different things and the wrong one is the readable one. Replaced with the evidence-bearing coverage table.
 
 **Project status:** Phases 0, 1 and 3 complete. Phase 2 (live microphone) remains the pre-agreed cut line and was not built.
+
+### 2026-08-07 — PHASE 2 COMPLETE: live microphone
+
+The pre-agreed cut line turned out not to be needed.
+
+**Built:**
+- `audio/RingBuffer.kt` — **pure Kotlin, no android imports**, so it is unit tested on the JVM like everything in `dsp/`.
+- `audio/AudioCapture.kt` — the only Android-dependent piece of the audio path, deliberately thin: open the device, copy blocks into the ring, close it. Reads on a dedicated `THREAD_PRIORITY_URGENT_AUDIO` thread.
+- `ui/charts/Spectrogram.kt` — rolling history plus a level meter.
+- `ui/screens/LiveAudioScreen.kt` — permission flow, live spectrum, spectrogram, real-time FIR filtering.
+
+**The claim that mattered, and it held: no new signal processing was written.** The screen uses `Windows`, `Fft`, `FirDesign` and `Filter` exactly as Phase 1 left them. Live audio turned out to be a new *data source*, not new mathematics — which is what a correctly factored core is supposed to buy.
+
+**Verified on device:**
+- Permission: `granted=false` → rationale → system prompt → `granted=true`.
+- `AudioRecord` at 44100 Hz PCM_FLOAT, 20 s of continuous capture with no dropouts logged.
+- A 1000 Hz lowpass produces a **sharp spectral cliff at 1000 Hz**, and the spectrogram captured the before/after transition in one frame — broadband on the left, only the low band surviving on the right.
+- Leaving the screen released the microphone (OS indicator went out), confirming the `DisposableEffect` teardown.
+
+**Why `RingBuffer` is pure Kotlin.** Its worst failure mode is wraparound scrambling sample *order*, and a shuffled block still produces a perfectly plausible spectrum. It cannot be caught by looking at the app — only by exact comparison in a test. There are 10, including a concurrent writer/reader case asserting monotonic ordering.
+
+**One test of mine was wrong again.** The concurrency test first asserted a snapshot could hold "at most two distinct values". With a 4096-sample buffer, 256-sample blocks and a 1024-sample snapshot, four blocks fit by construction — four values is correct, not a defect. Replaced with an ordering assertion, which is what actually detects tearing and does not depend on the block arithmetic.
+
+**Design decisions:**
+- Synchronised ring buffer rather than lock-free. The critical sections are two array copies over a few thousand doubles; correctness is worth far more than the microseconds a lock-free version saves.
+- The spectrogram blits **one** bitmap instead of thousands of `drawRect` calls.
+- A perceptually ordered colour ramp, not a rainbow — rainbow maps invert perceived lightness partway along and invent edges the data does not contain.

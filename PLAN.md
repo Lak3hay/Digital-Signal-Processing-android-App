@@ -148,12 +148,26 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 **Pre-agreed cut line.** If the deadline tightens, this is what gets dropped. Phase 1 alone is a complete, syllabus-covering deliverable.
 
-- [ ] **2.1** `RECORD_AUDIO` runtime permission flow
-- [ ] **2.2** `AudioRecord` capture → ring buffer → `Dispatchers.Default` processing, UI on main
-- [ ] **2.3** Live spectrum analyzer
-- [ ] **2.4** Scrolling spectrogram
-- [ ] **2.5** Real-time filtering reusing the Phase 1 kernels **unchanged**
-      *Done when:* no new math was added — if Phase 1 was built right, this phase adds none.
+**Built after all — the cut line was not needed.**
+
+- [x] **2.1** `RECORD_AUDIO` runtime permission flow *(2026-08-07)* — rationale text before the system prompt, graceful denied state pointing at Settings. `uses-feature microphone required="false"` so the app still installs without a mic (five screens don't need one). Verified: `granted=false` → prompt → `granted=true`.
+- [x] **2.2** `AudioCapture` → `RingBuffer` → `Dispatchers.Default`, UI on main
+      `RingBuffer` is **pure Kotlin, 10 unit tests** — wraparound ordering, partial writes, zero-padding, and a concurrent writer/reader test asserting order is never scrambled.
+      Verified on device: `AudioRecord` at 44100 Hz PCM_FLOAT, 20 s continuous with no dropouts logged.
+- [x] **2.3** Live spectrum — 2048-point Hann-windowed FFT at ~25 fps, peak-frequency readout, RMS level meter.
+- [x] **2.4** Scrolling spectrogram — 160×128 cells blitted as one bitmap rather than thousands of draw calls; perceptually ordered colour ramp, not a rainbow.
+- [x] **2.5** Real-time filtering reusing Phase 1 kernels **unchanged**
+      *Done:* **no new math was written.** `Windows`, `Fft`, `FirDesign` and `Filter` are used exactly as Phase 1 left them.
+      **Verified visually:** a 1000 Hz lowpass produces a sharp spectral cliff at 1000 Hz, and the spectrogram captures the before/after transition in a single frame.
+
+**Lifecycle verified incidentally:** leaving the screen released the microphone (the OS mic indicator went out), confirming the `DisposableEffect` teardown.
+
+**PHASE 2 COMPLETE — 165 tests, 0 failures.** Verified end to end on the **debug** build.
+
+- [!] **2.6 Outstanding:** the **v1.1 release (minified) build has not been run on device.** It compiles and signs (0.97 MB), but `adb install` is being refused with `INSTALL_FAILED_USER_RESTRICTED` — the Xiaomi **Install via USB** permission has reverted since the v1.0 test.
+      *Risk:* low. The Phase 2 code uses no reflection, and v1.0 release was verified on device with the same R8 configuration. But it is unverified, and R8 problems only ever surface at runtime.
+      *To close:* re-enable Settings → Additional settings → Developer options → **Install via USB**, then
+      `adb install -r dist\DspLab_v1.1_EC1305_minSdk26_2026-08-07.apk` and open the Live Audio screen.
 
 ---
 

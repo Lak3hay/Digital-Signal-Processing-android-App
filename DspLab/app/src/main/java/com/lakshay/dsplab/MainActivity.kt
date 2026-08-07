@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.lakshay.dsplab.ui.screens.FftExplorerScreen
 import com.lakshay.dsplab.ui.screens.FirDesignerScreen
 import com.lakshay.dsplab.ui.screens.IirDesignerScreen
+import com.lakshay.dsplab.ui.screens.LiveAudioScreen
 import com.lakshay.dsplab.ui.screens.MultirateScreen
 import com.lakshay.dsplab.ui.screens.ProcessorsScreen
 import com.lakshay.dsplab.ui.screens.SignalGeneratorScreen
@@ -68,6 +69,10 @@ enum class Module(
     MULTIRATE(
         "Multirate", "CO-4",
         "Decimation, interpolation, and what happens without the filter."
+    ),
+    LIVE_AUDIO(
+        "Live Audio", "CO-1..4",
+        "Microphone in real time: spectrum, spectrogram, live FIR filtering."
     ),
     PROCESSORS(
         "DSP Processors", "reference",
@@ -108,6 +113,7 @@ fun DspLabApp() {
                     Module.FIR_DESIGNER -> FirDesignerScreen()
                     Module.IIR_DESIGNER -> IirDesignerScreen()
                     Module.MULTIRATE -> MultirateScreen()
+                    Module.LIVE_AUDIO -> LiveAudioScreen()
                     Module.PROCESSORS -> ProcessorsScreen()
                 }
                 Column(modifier = Modifier.padding(24.dp)) { }
