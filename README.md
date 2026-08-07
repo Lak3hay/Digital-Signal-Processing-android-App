@@ -518,3 +518,7 @@ The pre-agreed cut line turned out not to be needed.
 - Synchronised ring buffer rather than lock-free. The critical sections are two array copies over a few thousand doubles; correctness is worth far more than the microseconds a lock-free version saves.
 - The spectrogram blits **one** bitmap instead of thousands of `drawRect` calls.
 - A perceptually ordered colour ramp, not a rainbow — rainbow maps invert perceived lightness partway along and invent edges the data does not contain.
+
+**Release build verified.** `Install via USB` had reverted on the phone and blocked three install attempts; once re-enabled, v1.1 installed and **all seven screens were walked on the signed, minified build with no crashes and no R8 breakage.** Live Audio confirmed capturing at 44100 Hz with the level meter, spectrum and spectrogram live under minification.
+
+**A small artifact bug caught at the same time:** the APK filename said v1.1 while the manifest still read `versionName=1.0`. Corrected to `versionCode=2 / versionName=1.1`. An artifact whose name claims a version its manifest denies is exactly the kind of thing that wastes an hour six months later.

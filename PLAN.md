@@ -164,10 +164,9 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 **PHASE 2 COMPLETE — 165 tests, 0 failures.** Verified end to end on the **debug** build.
 
-- [!] **2.6 Outstanding:** the **v1.1 release (minified) build has not been run on device.** It compiles and signs (0.97 MB), but `adb install` is being refused with `INSTALL_FAILED_USER_RESTRICTED` — the Xiaomi **Install via USB** permission has reverted since the v1.0 test.
-      *Risk:* low. The Phase 2 code uses no reflection, and v1.0 release was verified on device with the same R8 configuration. But it is unverified, and R8 problems only ever surface at runtime.
-      *To close:* re-enable Settings → Additional settings → Developer options → **Install via USB**, then
-      `adb install -r dist\DspLab_v1.1_EC1305_minSdk26_2026-08-07.apk` and open the Live Audio screen.
+- [x] **2.6 Release build verified** *(2026-08-07)* — `Install via USB` re-enabled, v1.1 installed and walked.
+      **All seven screens ok on the signed, minified build, no crashes, no R8 breakage.** Live Audio confirmed capturing at 44100 Hz with the RMS meter, spectrum and spectrogram all live.
+      Also corrected: the APK filename claimed v1.1 while the manifest still said `versionName=1.0`. Now `versionCode=2 / versionName=1.1`, so name and manifest agree.
 
 ---
 
