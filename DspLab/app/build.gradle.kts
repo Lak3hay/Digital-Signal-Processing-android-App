@@ -52,4 +52,7 @@ dependencies {
     // JVM unit tests. The dsp/ package has no Android dependency, so every
     // kernel is exercised here -- no device, no emulator. See DEVELOPMENT.md.
     testImplementation(libs.junit)
+    // Test-only: parses the MATLAB golden-reference fixtures. Deliberately not
+    // an `implementation` dependency -- it must never reach the APK.
+    testImplementation(libs.gson)
 }

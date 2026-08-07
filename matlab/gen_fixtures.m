@@ -1,0 +1,109 @@
+% gen_fixtures.m -- generate MATLAB golden-reference vectors for DSP Lab.
+%
+% Every fixture embeds its own config block (MATLAB version, exact function
+% call, parameters, date) so that a result found months later is reproducible.
+% Filenames encode full scope so a debug run cannot silently overwrite a real
+% result set. See DEVELOPMENT.md sections 3.1 and 3.3.
+%
+% Run via the MATLAB MCP tool `run_matlab_file`.
+
+outDir = fullfile('D:','DSP_Android_App_development_Project','DspLab', ...
+                  'app','src','test','resources','fixtures');
+if ~exist(outDir,'dir')
+    mkdir(outDir);
+end
+
+stamp = char(string(datetime('now','Format','yyyy-MM-dd')));
+mlver = version();
+
+fprintf('MATLAB %s\n', mlver);
+fprintf('Writing fixtures to %s\n\n', outDir);
+
+% ---------------------------------------------------------------------------
+% Case 1: two-tone real signal, both tones exactly on bins (no leakage).
+%   500 Hz -> bin 4, 1500 Hz -> bin 12, at fs=8000 with N=64.
+% ---------------------------------------------------------------------------
+N = 64; fs = 8000;
+n = (0:N-1)';
+x = 1.0*cos(2*pi*500*n/fs) + 0.5*cos(2*pi*1500*n/fs);
+emit(outDir, sprintf('dft_twotone_N-%d_fs-%d_v1_%s.json', N, fs, stamp), ...
+     x, fft(x), ...
+     'fft(x)', ...
+     sprintf('real two-tone: cos(2*pi*500*n/fs) + 0.5*cos(2*pi*1500*n/fs), N=%d, fs=%d', N, fs), ...
+     N, fs, mlver, stamp);
+
+% ---------------------------------------------------------------------------
+% Case 2: real chirp. Broadband -- energy in every bin, so a bug confined to
+% one part of the spectrum cannot hide.
+% ---------------------------------------------------------------------------
+N = 128; fs = 8000;
+n = (0:N-1)';
+t = n/fs;
+x = chirp(t, 200, t(end), 3000);
+x = x(:);
+emit(outDir, sprintf('dft_chirp_N-%d_fs-%d_v1_%s.json', N, fs, stamp), ...
+     x, fft(x), ...
+     'fft(chirp(t,200,t(end),3000))', ...
+     sprintf('real linear chirp 200->3000 Hz, N=%d, fs=%d', N, fs), ...
+     N, fs, mlver, stamp);
+
+% ---------------------------------------------------------------------------
+% Case 3: COMPLEX exponential -- the sign-convention discriminator.
+%   x[n] = exp(+j*2*pi*k0*n/N)  =>  X[k] = N*delta[k-k0]
+% Under a flipped exponent sign the peak lands at N-k0 instead of k0, so this
+% case fails loudly if the convention is wrong. It also exercises the complex
+% input path, which the real-valued cases never touch.
+% ---------------------------------------------------------------------------
+N = 32; fs = 8000; k0 = 5;
+n = (0:N-1)';
+x = exp(1j*2*pi*k0*n/N);
+emit(outDir, sprintf('dft_complexexp_N-%d_k0-%d_fs-%d_v1_%s.json', N, k0, fs, stamp), ...
+     x, fft(x), ...
+     sprintf('fft(exp(1j*2*pi*%d*n/%d))', k0, N), ...
+     sprintf('complex exponential at bin k0=%d, N=%d, fs=%d -- expect X[k0]=N, else 0', k0, N, fs), ...
+     N, fs, mlver, stamp);
+
+% ---------------------------------------------------------------------------
+% Case 4: off-bin tone -- deliberate spectral leakage. 1000.5 Hz at fs=8000,
+% N=64 lands between bins 8 and 9, so every bin is non-zero. Verifies the
+% transform on a signal with no exact analytic answer.
+% ---------------------------------------------------------------------------
+N = 64; fs = 8000; f0 = 1000.5;
+n = (0:N-1)';
+x = cos(2*pi*f0*n/fs);
+emit(outDir, sprintf('dft_offbin_N-%d_fs-%d_v1_%s.json', N, fs, stamp), ...
+     x, fft(x), ...
+     'fft(cos(2*pi*1000.5*n/fs))', ...
+     sprintf('off-bin tone %.1f Hz (between bins) -- leakage case, N=%d, fs=%d', f0, N, fs), ...
+     N, fs, mlver, stamp);
+
+fprintf('\nDone.\n');
+
+
+% =========================================================================
+function emit(outDir, fname, x, X, callStr, descStr, N, fs, mlver, stamp)
+    s = struct();
+    s.config = struct( ...
+        'generator',      'matlab/gen_fixtures.m', ...
+        'matlab_version', mlver, ...
+        'function_call',  callStr, ...
+        'description',    descStr, ...
+        'convention',     ['MATLAB/Proakis: forward X[k]=sum x[n]exp(-j2*pi*k*n/N) ' ...
+                           'with NO scaling; inverse carries 1/N'], ...
+        'N',              N, ...
+        'fs_hz',          fs, ...
+        'date',           stamp);
+    s.input_real  = real(x(:))';
+    s.input_imag  = imag(x(:))';
+    s.output_real = real(X(:))';
+    s.output_imag = imag(X(:))';
+
+    full = fullfile(outDir, fname);
+    fid = fopen(full, 'w');
+    if fid < 0
+        error('cannot open %s for writing', full);
+    end
+    fwrite(fid, jsonencode(s, 'PrettyPrint', true));
+    fclose(fid);
+    fprintf('  wrote %s  (N=%d)\n', fname, N);
+end

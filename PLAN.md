@@ -58,7 +58,7 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       *Done:* 12 hand-derived tests green. 4-pt DFT of `[1,0,0,0]` → all ones ✓ · round-trip ✓ · Parseval ✓ · conjugate symmetry ✓ · linearity ✓.
       Error sweep N=4→256: `5.6e-17` → `2.0e-15`, rising mildly with N as accumulated rounding predicts — **not flat**.
       **Mutation-checked:** flipping the exponent sign was caught by only 1 of 12 tests (the hand-derived `[0,1,0,0]` → `[1,-j,-1,+j]` case). Recorded in `CONCEPTS.md`.
-      *Still to do (step 4 of the loop):* MATLAB golden-vector cross-check — tracked under 1B.
+      **MATLAB cross-check passed** (1B.2): rel. error ≤ 1.05e-15 across 4 fixtures. **All five verification steps complete.**
 - [ ] **1A.2b** `Complex.kt` — created alongside 1A.2 (data class, arithmetic, `abs`, `phase`, `expJ`).
 - [ ] **1A.3** `Fft.kt` — radix-2 DIT **and** DIF, bit-reversal
       *Done when:* both agree with naive DFT at N = 8, 16, 64, 256 **and** error-vs-N sweep confirms machine precision.
@@ -77,12 +77,13 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 ### 1B — MATLAB fixture pipeline
 
-- [ ] **1B.1** `matlab/gen_fixtures.m` writing JSON to `DspLab/app/src/test/resources/fixtures/`
-      *Done when:* fixtures generate reproducibly; filenames encode full scope; each embeds its config block.
-- [ ] **1B.2** Kotlin fixture loader + tolerance-based assertion helper
-      *Done when:* one fixture round-trips through a passing test.
-- [ ] **1B.3** Document every MATLAB/Kotlin convention difference in `CONCEPTS.md`
-      *Done when:* scaling, normalization, and window conventions are written down **and asserted in tests**.
+- [x] **1B.1** `matlab/gen_fixtures.m` writing JSON to `DspLab/app/src/test/resources/fixtures/` *(2026-08-07)*
+      4 DFT fixtures: two-tone (on-bin), chirp (broadband), complex exponential (sign discriminator), off-bin (leakage). Filenames encode N/fs/version/date; each embeds MATLAB version, exact call, and convention.
+- [x] **1B.2** Kotlin fixture loader (`MatlabFixture.kt`, Gson 2.14.0 test-only) + `DftMatlabFixtureTest`
+      *Done:* all 4 fixtures match to **rel. error ≤ 1.05e-15**; inverse round-trip from MATLAB's own spectrum ≤ 1.12e-15.
+- [~] **1B.3** Document every MATLAB/Kotlin convention difference in `CONCEPTS.md`
+      *Done:* DFT scaling + exponent sign written down **and asserted in tests** (each fixture's declared convention is checked before its data is used).
+      *Remaining:* `fir1` Nyquist normalization and window symmetry — pending 1A.4/1A.6.
 
 ### 1C — UI
 

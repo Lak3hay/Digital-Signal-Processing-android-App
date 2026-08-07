@@ -281,6 +281,10 @@ $$X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N} \qquad x[n] = \frac{1}{N}\sum_{
 
 Other conventions split the factor as $1/\sqrt{N}$ on both sides. Proakis matches MATLAB. **The Kotlin implementation follows MATLAB/Proakis**, so fixtures compare directly with no scaling fudge. A uniform factor-of-N discrepancy always means this, never a bug in the butterfly.
 
+**Confirmed against MATLAB 2026-08-07**, not merely assumed. The fixture `exp(+j2πk₀n/N)` with k₀=5, N=32 gives a peak at **bin 5** of magnitude **exactly 32.0**. Two conventions fall out of that one number: the peak at bin 5 rather than 27 fixes the exponent sign, and the magnitude of 32 rather than 1 fixes the absence of forward scaling. Agreement across all four DFT fixtures is at relative error ≤ 1.05e-15.
+
+Each fixture carries its declared convention in its own config block, and the test asserts that string before using the data — so a fixture regenerated some day under a different convention fails loudly instead of quietly shifting the reference.
+
 **Frequency normalization in `fir1`.** MATLAB's `fir1(n, Wn)` takes `Wn` normalized so that **`1.0` = Nyquist = fs/2**. So a 1 kHz cutoff at fs = 8 kHz is `Wn = 0.25`, not `0.125`. Three plausible conventions collide here — Hz, rad/sample (`ω = 2πf/fs`, Nyquist at π), and MATLAB's normalized form. A cutoff off by exactly 2× is this.
 
 **Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ by whether the denominator is `N-1` or `N` — a small difference that produces a small, easily-rationalized error. Which one applies depends on the use, so it's asserted per call site rather than picked globally.
