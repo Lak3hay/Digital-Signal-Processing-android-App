@@ -54,8 +54,12 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 
 - [ ] **1A.1** `Complex.kt` + `SignalGen.kt` (sine, square, chirp, noise, sums)
       *Done when:* generator output matches MATLAB sample-for-sample.
-- [ ] **1A.2** `Dft.kt` — naive DFT/IDFT, the reference implementation
-      *Done when:* 4-pt DFT of `[1,0,0,0]` → all ones; round-trip DFT→IDFT recovers input.
+- [x] **1A.2** `Dft.kt` — naive DFT/IDFT, the reference implementation *(2026-08-06)*
+      *Done:* 12 hand-derived tests green. 4-pt DFT of `[1,0,0,0]` → all ones ✓ · round-trip ✓ · Parseval ✓ · conjugate symmetry ✓ · linearity ✓.
+      Error sweep N=4→256: `5.6e-17` → `2.0e-15`, rising mildly with N as accumulated rounding predicts — **not flat**.
+      **Mutation-checked:** flipping the exponent sign was caught by only 1 of 12 tests (the hand-derived `[0,1,0,0]` → `[1,-j,-1,+j]` case). Recorded in `CONCEPTS.md`.
+      *Still to do (step 4 of the loop):* MATLAB golden-vector cross-check — tracked under 1B.
+- [ ] **1A.2b** `Complex.kt` — created alongside 1A.2 (data class, arithmetic, `abs`, `phase`, `expJ`).
 - [ ] **1A.3** `Fft.kt` — radix-2 DIT **and** DIF, bit-reversal
       *Done when:* both agree with naive DFT at N = 8, 16, 64, 256 **and** error-vs-N sweep confirms machine precision.
 - [ ] **1A.4** `Windows.kt` — rectangular, Hamming, Hann, Blackman

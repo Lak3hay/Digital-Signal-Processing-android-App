@@ -257,6 +257,24 @@ MATLAB fixtures load from `src/test/resources/fixtures/`, readable with ordinary
 
 The traps below are the **first suspects when a fixture comparison fails** — check the convention before debugging the arithmetic. Each gets confirmed and expanded here as it's actually encountered.
 
+**Why the sign of the exponent is the hardest thing to test.** Measured, not theorised — from the DFT mutation run on 2026-08-06.
+
+Flipping the exponent sign in both the forward and inverse transform (computing the IDFT and calling it the DFT) was caught by **exactly 1 of 12 tests**. These all missed it:
+
+| Test | Why it missed |
+|---|---|
+| Round-trip DFT→IDFT | Both transforms flipped, so the pair stays self-consistent and inverts perfectly |
+| Parseval energy | Depends only on \|X[k]\|, which is sign-independent |
+| Pure-bin magnitude | Same — magnitudes are bit-identical under conjugation |
+| Conjugate symmetry | Still holds, just mirrored |
+| Impulse at n=0 → all ones | X[k]=1 for all k; e^{+j0} = e^{-j0} |
+| DC → [N,0,0,0] | Real-valued result, no imaginary part to get wrong |
+| Linearity | A property of any linear transform, wrong sign or not |
+
+The one that caught it: **the DFT of `[0,1,0,0]` must be `[1, -j, -1, +j]`**, hand-derived. Only a test asserting a *signed imaginary part* at a *specific bin* against a value computed on paper can distinguish the transform from its inverse.
+
+The practical consequence: with that bug, every magnitude spectrum in the app would look perfectly correct, and only the phase would be silently conjugated. Magnitude plots cannot catch it. This is the concrete reason DEVELOPMENT.md insists on the hand-computable case rather than "the plot looks right."
+
 **DFT scaling.** MATLAB's `fft` applies **no** normalization; `ifft` applies `1/N`:
 
 $$X[k] = \sum_{n=0}^{N-1} x[n]\, e^{-j2\pi kn/N} \qquad x[n] = \frac{1}{N}\sum_{k=0}^{N-1} X[k]\, e^{+j2\pi kn/N}$$

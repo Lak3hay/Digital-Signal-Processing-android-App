@@ -192,7 +192,8 @@ This is what makes the verification discipline affordable. If checking a filter 
 ```powershell
 cd D:\DSP_Android_App_development_Project\DspLab
 .\gradlew.bat test                       # JVM unit tests — main development loop
-.\gradlew.bat test --tests "*FftTest*"   # single test class
+.\gradlew.bat testDebugUnitTest --tests "*FftTest*"   # single test class
+# `test` is an aggregate lifecycle task and rejects --tests; use testDebugUnitTest to filter.
 .\gradlew.bat assembleDebug              # build APK
 .\gradlew.bat installDebug               # build + install on connected phone
 .\gradlew.bat clean                      # reclaim disk

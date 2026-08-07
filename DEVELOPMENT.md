@@ -21,7 +21,9 @@
 ```powershell
 cd D:\DSP_Android_App_development_Project\DspLab
 .\gradlew.bat test                       # JVM unit tests — the main loop, no device needed
-.\gradlew.bat test --tests "*FftTest*"   # single test class
+.\gradlew.bat testDebugUnitTest --tests "*FftTest*"   # single test class
+# NOTE: `test` is an aggregate lifecycle task and rejects --tests
+# ("Unknown command-line option '--tests'"). Filtering needs testDebugUnitTest.
 .\gradlew.bat assembleDebug              # build APK
 .\gradlew.bat installDebug               # build + install on connected phone
 .\gradlew.bat clean                      # reclaim disk
