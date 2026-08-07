@@ -393,6 +393,27 @@ Verified to 1.4e-17 on a first-order case where hₐ(t) = e^{−αt} has a close
 
 `fir1`-style representation note: MATLAB's `impinvar` pads the numerator with a **trailing zero** so b and a share a length of order+1, even though the partial-fraction numerator has degree order−1. The values are unaffected; matching the padding keeps fixture comparisons literal.
 
+**Factoring is a one-way street: keep the zeros and poles.** Expanding zeros and poles into (b, a) coefficients is exact. Recovering them afterwards by root-finding is not — and with *repeated* roots it is catastrophically bad, because a multiplicity-m root can only be located to roughly ε^(1/m). At double precision that is about 1e-2 for m=8.
+
+A Butterworth lowpass numerator is exactly (1+z⁻¹)ⁿ, an n-fold zero at z=−1. Root-finding it at order 8 returned a scattered cluster (−0.999973 + 0.000087j) rather than a clean 8-fold root, which broke conjugate pairing outright and drifted the cascade's DC gain to 1.0002.
+
+The designer knows the zeros and poles exactly, so `Zpk` carries them forward and `toSecondOrderSections` takes that rather than coefficients. Cascade-versus-direct-form agreement went from a hard failure to **1.5e-14 at order 8**. The general rule: when a value is available exactly at the point of construction, never recover it later by a numerical method.
+
+**Multirate: why the filters are not optional.** `downsample` and `upsample` are pure index operations, and on their own both are wrong:
+
+| Operation | Failure without its filter | Measured |
+|---|---|---|
+| Downsample by 2 | Everything above the new Nyquist **folds** into band | 3 kHz tone at fs=8000 reappears at 1 kHz, indistinguishable from a real one |
+| Upsample by 2 | Zero-stuffing leaves spectral **images** at multiples of the old rate | image at fs−f₀ = 7 kHz carries **exactly 0.5** of the total energy |
+
+With the filters: the 3 kHz tone's rms drops from 0.7071 to 0.00323, and the image energy fraction falls from 0.5 to 7e-6.
+
+Two details that are easy to miss:
+- **Interpolation needs a gain of I.** Zero-stuffing divides average power by the factor, so the anti-image filter must multiply by I or the output is correct in shape but quieter by 1/I.
+- **Rational I/D uses one filter, not two.** Interpolate first (never discard information before raising the rate), then a single lowpass at the tighter of the two cutoffs serves as both anti-image and anti-alias. That is the cascade equivalence from the syllabus.
+
+**Group delay is real and must be accounted for.** A linear-phase FIR of order M delays by exactly M/2 samples. Interpolate-then-decimate applies two of them at the upsampled rate, giving M/2 output samples of delay — measured at 50, predicted 50. A round-trip test that compares unaligned samples will fail by the full signal amplitude and look like a correctness bug.
+
 **Window symmetry.** Most window functions have two definitions: **symmetric** (`hamming(N)`, for filter design) and **periodic** (`hamming(N,'periodic')`, for spectral analysis). They differ only by whether the divisor is `N-1` or `N` — a small difference producing a small, easily-rationalised error, which is exactly what makes it dangerous.
 
 Confirmed against MATLAB R2025a on 2026-08-07:

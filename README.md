@@ -274,9 +274,9 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 | Feature | Phase | Status |
 |---|---|---|
 | Environment + smoke test | 0 | **COMPLETE** — builds, tests, installs, and runs on the phone |
-| DSP core kernels | 1A | **7 of 9 done** — Complex, Polynomials, Dft, Fft (DIT+DIF), Windows, Goertzel, FirDesign, IirDesign. Remaining: Filter, Multirate. |
-| MATLAB fixture pipeline | 1B | **Working** — 50 fixtures, all verified |
-| Six screens | 1C | Not started |
+| DSP core kernels | 1A | **COMPLETE** — 155 tests, 0 failures |
+| MATLAB fixture pipeline | 1B | **COMPLETE** — 50 fixtures, all verified |
+| Six screens | 1C | Not started — next |
 | Live microphone | 2 | Not started *(pre-agreed cut line)* |
 | Submission polish | 3 | Not started |
 
@@ -360,3 +360,32 @@ FFT-vs-naive-DFT relative error across N (`FftTest`):
 **Minor note:** capturing the screenshot via PowerShell's `>` redirection corrupted the PNG (BOM prepended, bytes mangled). `adb pull` is the correct route for binary data off the device. Logged in `MISTAKES.md`.
 
 **Next:** Phase 1A begins with `Complex.kt` and `Dft.kt` — starting from the hand-computable 4-point DFT of `[1,0,0,0]` → all ones, written and observed failing before any implementation exists.
+
+### 2026-08-07 — PHASE 1A COMPLETE: the whole DSP core
+
+**Built** (all pure Kotlin, zero `android.*` imports):
+
+| File | What it provides |
+|---|---|
+| `Complex.kt` · `Polynomials.kt` | complex arithmetic; polynomial multiply/evaluate/roots |
+| `SignalGen.kt` | sine, cosine, square, sawtooth, chirp, noise, impulse, step, sums |
+| `Dft.kt` · `Fft.kt` | naive O(N²) reference; radix-2 DIT and DIF |
+| `Windows.kt` | rectangular, Hann, Hamming, Blackman, both conventions |
+| `Goertzel.kt` | single-bin detection, arbitrary frequencies, DTMF |
+| `FirDesign.kt` | windowed sinc (LP/HP/BP/BS) + frequency sampling |
+| `IirDesign.kt` | Butterworth via bilinear and impulse invariance, `Zpk` form |
+| `Filter.kt` | direct form I/II, cascade biquads, streaming state |
+| `Multirate.kt` | decimation, interpolation, rational I/D conversion |
+
+**Verified:** 155 tests, 0 failures. 50 MATLAB fixtures, every kernel that has a MATLAB counterpart matching to ≤ 4.4e-16 (worst case across all fixture families).
+
+**Bugs the tests caught** (each is a case the code got wrong and a test found):
+- Goertzel returned `e^{jwN}·X(w)` — correct on-bin, wrong everywhere else.
+- Frequency sampling at even N produced ~1e-16 instead of a filter (half-integer group delay).
+- `toSecondOrderSections` broke at order 8 from root-finding a repeated root.
+
+**A test that was itself wrong:** the interpolation image check searched at 15 kHz while scanning only to 8 kHz, so it passed while measuring nothing. Its negative-control twin exposed it. Now in `MISTAKES.md` as: for every "this quantity is small" assertion, add the paired case where the same measurement must be large.
+
+**Approach changed once, deliberately:** second-order sections are built from `Zpk` (zeros and poles carried forward) rather than recovered from coefficients by root-finding. Cascade-vs-direct agreement went from failing to 1.5e-14 at order 8.
+
+**Next:** Phase 1C — Compose Canvas chart primitives, then the six screens.

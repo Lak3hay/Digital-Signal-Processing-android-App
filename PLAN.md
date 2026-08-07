@@ -52,8 +52,10 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
 > 4. MATLAB golden-vector comparison
 > 5. Sweep N, confirm error falls toward machine precision (flat error = structural failure)
 
-- [ ] **1A.1** `Complex.kt` + `SignalGen.kt` (sine, square, chirp, noise, sums)
-      *Done when:* generator output matches MATLAB sample-for-sample.
+- [x] **1A.1** `SignalGen.kt` — sine, cosine, square, sawtooth, chirp, noise, impulse, step, sums *(2026-08-07)*
+      *Done:* 13 tests green. MATLAB conventions matched (square starts +1, sawtooth −1, chirp phase = 2π(f₀t + kt²/2)).
+      Chirp verified by **sweep rate**, not endpoints: every 1024-sample block's spectral peak matches its predicted mean frequency within 3 Hz across the full sweep.
+      Noise spectrum flat to 0.7% over 64 averaged blocks; seeded so runs reproduce.
 - [x] **1A.2** `Dft.kt` — naive DFT/IDFT, the reference implementation *(2026-08-06)*
       *Done:* 12 hand-derived tests green. 4-pt DFT of `[1,0,0,0]` → all ones ✓ · round-trip ✓ · Parseval ✓ · conjugate symmetry ✓ · linearity ✓.
       Error sweep N=4→256: `5.6e-17` → `2.0e-15`, rising mildly with N as accumulated rounding predicts — **not flat**.
@@ -94,10 +96,18 @@ Each kernel follows the same five-step loop. **Step 1 is not optional and must b
       Impulse invariance uses the T-scaled convention (h[n] = T·hₐ(nT)), hand-verified at order 1 where hₐ(t)=e^{−t}.
       Stability asserted (all poles inside the unit circle) and monotonic magnitude confirmed over 400 points.
 - [x] **1A.7b** `Polynomials.kt` — complex polynomial multiply/evaluate + Durand-Kerner root finding, with its own tests (a root finder returning small garbage would satisfy a stability check, so it is tested directly).
-- [ ] **1A.8** `Filter.kt` — direct form I/II, cascade biquads
-      *Done when:* impulse response reproduces the designed coefficients; forms agree with each other.
-- [ ] **1A.9** `Multirate.kt` — decimate D, interpolate I, rational I/D
-      *Done when:* matches MATLAB `resample`; aliasing appears when the anti-alias filter is disabled (**negative case**).
+- [x] **1A.8** `Filter.kt` — direct form I/II, cascade biquads, streaming *(2026-08-07)*
+      *Done:* 13 tests green. Impulse through an FIR returns its coefficients **exactly** (tolerance 0.0). DF-I ≡ DF-II ≡ cascade: agreement to 1.5e-14 at order 8.
+      Hand-checked IIR recursion against MATLAB `filter`: [1, 0.8, 0.24, 0.072, 0.0216].
+      Linearity and time-invariance asserted. Lowpass measured: 1.0006 gain at 300 Hz, 0.00039 at 3000 Hz.
+      `Streaming` carries state across blocks — chunked processing (sizes 1/7/64/128/300/500) matches one-shot exactly, ready for Phase 2 audio.
+      **Approach changed mid-task:** `toSecondOrderSections` now takes `Zpk` rather than coefficients. Root-finding the (1+z⁻¹)ⁿ numerator is ill-conditioned; see `MISTAKES.md`.
+- [x] **1A.9** `Multirate.kt` — decimate D, interpolate I, rational I/D *(2026-08-07)*
+      *Done:* 14 tests green. `upsample`/`downsample` match MATLAB exactly (tolerance 0.0).
+      **Negative case confirmed both ways:** without the anti-alias filter a 3 kHz tone at fs=8000 folds to 1 kHz; with it, rms drops 0.7071 → 0.00323. Zero-stuffing puts **exactly 0.5000** of the energy in the image at 7 kHz; the anti-image filter cuts that to 7e-6.
+      Rational 3/2 resampling holds an 800 Hz tone at 800 Hz. Group delay measured 50 = predicted 50; aligned round-trip error 0.0003.
+
+**PHASE 1A COMPLETE — 155 tests, 0 failures, 50 MATLAB fixtures.**
 
 ### 1B — MATLAB fixture pipeline
 

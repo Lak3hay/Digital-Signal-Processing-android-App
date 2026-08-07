@@ -53,6 +53,32 @@ class IirCoefficients(val b: DoubleArray, val a: DoubleArray) {
 }
 
 /**
+ * A filter in factored (zero-pole-gain) form.
+ *
+ * Worth carrying alongside the expanded coefficients because factoring is a
+ * one-way street numerically. Expanding zeros and poles into b and a is exact;
+ * recovering them afterwards by root-finding is not, and is catastrophically
+ * bad when roots repeat -- a multiplicity-m root can only be located to about
+ * eps^(1/m), so the 8-fold zero at z=-1 in a Butterworth lowpass numerator is
+ * recoverable to roughly 1e-2. Second-order sections are therefore built from
+ * this, never from the coefficients. See CONCEPTS.md.
+ */
+class Zpk(val zeros: Array<Complex>, val poles: Array<Complex>, val gain: Double) {
+
+    /** Expands to (b, a) coefficients. Exact, up to rounding in the products. */
+    fun toCoefficients(): IirCoefficients {
+        var num = arrayOf(Complex.ONE)
+        for (z in zeros) num = Polynomials.multiply(num, arrayOf(Complex.ONE, -z))
+        var den = arrayOf(Complex.ONE)
+        for (p in poles) den = Polynomials.multiply(den, arrayOf(Complex.ONE, -p))
+        return IirCoefficients(
+            b = DoubleArray(num.size) { num[it].re * gain },
+            a = DoubleArray(den.size) { den[it].re }
+        )
+    }
+}
+
+/**
  * Butterworth IIR design, by bilinear transform and by impulse invariance.
  *
  * CONVENTIONS (measured against MATLAB R2025a, see CONCEPTS.md):
@@ -113,7 +139,11 @@ object IirDesign {
      * Butterworth lowpass via prewarping plus the bilinear transform.
      * Equivalent to MATLAB's `butter(order, cutoffNormalized)`.
      */
-    fun butterworthLowpassBilinear(order: Int, cutoffNormalized: Double): IirCoefficients {
+    fun butterworthLowpassBilinear(order: Int, cutoffNormalized: Double): IirCoefficients =
+        butterworthLowpassBilinearZpk(order, cutoffNormalized).toCoefficients()
+
+    /** Lowpass in factored form. Prefer this when second-order sections are wanted. */
+    fun butterworthLowpassBilinearZpk(order: Int, cutoffNormalized: Double): Zpk {
         require(order >= 1) { "order must be at least 1, got $order" }
         requireCutoff(cutoffNormalized)
 
@@ -125,11 +155,13 @@ object IirDesign {
 
         // s = 2*fs*(1 - z^-1)/(1 + z^-1)  =>  z = (2fs + s)/(2fs - s)
         val k = 2.0 * fs
-        val digitalPoles = analogPoles.map { s -> (Complex(k, 0.0) + s) / (Complex(k, 0.0) - s) }
+        val digitalPoles = analogPoles
+            .map { s -> (Complex(k, 0.0) + s) / (Complex(k, 0.0) - s) }
+            .toTypedArray()
 
         // The prototype's n zeros at s = infinity map to z = -1.
         val zeros = Array(order) { Complex(-1.0, 0.0) }
-        return fromZerosAndPoles(zeros, digitalPoles.toTypedArray(), normaliseAt = 0.0)
+        return normalisedZpk(zeros, digitalPoles, normaliseAt = 0.0)
     }
 
     /**
@@ -137,7 +169,11 @@ object IirDesign {
      * s -> Wa/s, then the bilinear transform. The prototype's zeros at infinity
      * move to s = 0, which maps to z = +1.
      */
-    fun butterworthHighpassBilinear(order: Int, cutoffNormalized: Double): IirCoefficients {
+    fun butterworthHighpassBilinear(order: Int, cutoffNormalized: Double): IirCoefficients =
+        butterworthHighpassBilinearZpk(order, cutoffNormalized).toCoefficients()
+
+    /** Highpass in factored form. */
+    fun butterworthHighpassBilinearZpk(order: Int, cutoffNormalized: Double): Zpk {
         require(order >= 1) { "order must be at least 1, got $order" }
         requireCutoff(cutoffNormalized)
 
@@ -147,9 +183,11 @@ object IirDesign {
         val analogPoles = butterworthAnalogPoles(order).map { Complex(wa, 0.0) / it }
 
         val k = 2.0 * fs
-        val digitalPoles = analogPoles.map { s -> (Complex(k, 0.0) + s) / (Complex(k, 0.0) - s) }
+        val digitalPoles = analogPoles
+            .map { s -> (Complex(k, 0.0) + s) / (Complex(k, 0.0) - s) }
+            .toTypedArray()
         val zeros = Array(order) { Complex(1.0, 0.0) }
-        return fromZerosAndPoles(zeros, digitalPoles.toTypedArray(), normaliseAt = PI)
+        return normalisedZpk(zeros, digitalPoles, normaliseAt = PI)
     }
 
     /**
@@ -216,24 +254,16 @@ object IirDesign {
     }
 
     /**
-     * Builds real coefficients from zeros and poles, scaled to unit gain at
-     * digital frequency [normaliseAt].
+     * Zeros and poles with the gain chosen so |H| = 1 at digital frequency
+     * [normaliseAt] -- DC for a lowpass, Nyquist for a highpass.
      */
-    private fun fromZerosAndPoles(
+    private fun normalisedZpk(
         zeros: Array<Complex>,
         poles: Array<Complex>,
         normaliseAt: Double
-    ): IirCoefficients {
-        var num = arrayOf(Complex.ONE)
-        for (z in zeros) num = Polynomials.multiply(num, arrayOf(Complex.ONE, -z))
-        var den = arrayOf(Complex.ONE)
-        for (p in poles) den = Polynomials.multiply(den, arrayOf(Complex.ONE, -p))
-
-        val b = DoubleArray(num.size) { num[it].re }
-        val a = DoubleArray(den.size) { den[it].re }
-
-        val raw = IirCoefficients(b, a).responseAt(normaliseAt).abs()
+    ): Zpk {
+        val raw = Zpk(zeros, poles, 1.0).toCoefficients().responseAt(normaliseAt).abs()
         require(raw > 1e-15) { "cannot normalise: gain at omega=$normaliseAt is $raw" }
-        return IirCoefficients(DoubleArray(b.size) { b[it] / raw }, a)
+        return Zpk(zeros, poles, 1.0 / raw)
     }
 }
