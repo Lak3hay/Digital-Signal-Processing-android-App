@@ -1,0 +1,34 @@
+# Normalise line endings so the repository is identical regardless of the
+# platform it was committed from. Without this, Windows checkouts (autocrlf=true)
+# and Linux/macOS checkouts disagree, and every commit warns about it.
+* text=auto eol=lf
+
+# Windows-only scripts must keep CRLF or they can misbehave in cmd.exe.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# gradlew is a shell script and must stay LF even on Windows.
+gradlew text eol=lf
+
+# Binary files -- never apply text or line-ending conversion. Doing so would
+# silently corrupt them, and the Gradle wrapper jar is exactly the kind of file
+# that breaks in a way nobody notices until a fresh clone fails to build.
+*.jar binary
+*.png binary
+*.jpg binary
+*.apk binary
+*.aab binary
+*.jks binary
+*.keystore binary
+
+# Treat MATLAB fixtures as text so their diffs are reviewable -- regenerating
+# them must be a visible change, which is the whole reason they are tracked.
+*.json text eol=lf
+*.m text eol=lf
+
+# Collapse generated/vendored files in GitHub's language statistics and diffs,
+# so the repo reads as Kotlin rather than as shell and Java boilerplate.
+gradlew linguist-vendored
+gradlew.bat linguist-vendored
+gradle/wrapper/** linguist-vendored
+docs/screenshots/** linguist-documentation

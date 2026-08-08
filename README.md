@@ -1,9 +1,65 @@
-# DSP Lab — Android App for EC1305 Digital Signal Processing
+# DSP Lab
 
-> **Living document.** This is the complete record of the project from start to finish — what was decided, why, what was built, what was verified, and what broke. Appended to at the end of every working session. Nothing gets removed.
+**An Android app that turns a Digital Signal Processing course into an interactive laboratory — with every algorithm verified against MATLAB rather than assumed correct.**
 
-**Status:** Phase 0 complete — toolchain verified end to end on hardware. Phase 1A (DSP core) next.
-**Last updated:** 2026-08-06
+Seven screens, one per syllabus unit. Generate a signal, transform it, filter it, resample it, or point the microphone at the room and watch it happen live. The DSP is implemented from scratch in Kotlin: DFT, radix-2 FFT (both decimation-in-time and decimation-in-frequency), Goertzel, windowing, FIR and IIR design, filter structures, and multirate conversion.
+
+| | |
+|---|---|
+| **Tests** | 165 unit tests, 0 failures |
+| **Verification** | 50 MATLAB golden-reference fixtures, agreement to **≤ 4.4e-16** |
+| **Stack** | Kotlin · Jetpack Compose · min SDK 26 |
+| **Third-party DSP libraries** | none — every kernel is implemented and tested here |
+
+```powershell
+cd DspLab
+.\gradlew.bat test          # 165 tests, no device needed
+.\gradlew.bat installDebug  # build and install on a connected phone
+```
+
+---
+
+### Screens
+
+| | |
+|---|---|
+| <img src="docs/screenshots/phase1c-01-signal-generator_CO-1_device-2406ERN9CI_2026-08-07.png" width="230"> | <img src="docs/screenshots/phase1c-02-fft-explorer_CO-2_device-2406ERN9CI_2026-08-07.png" width="230"> |
+| **Signal Generator** — waveforms in time and frequency | **DFT/FFT Explorer** — spectral leakage, windowing, and an O(N²) vs O(N log N) race |
+| <img src="docs/screenshots/phase1c-03-fir-designer_CO-3_device-2406ERN9CI_2026-08-07.png" width="230"> | <img src="docs/screenshots/phase1c-05-iir-pole-zero_CO-3_device-2406ERN9CI_2026-08-07.png" width="230"> |
+| **FIR Designer** — windowed sinc, linear phase | **IIR Designer** — Butterworth, poles and zeros, live prewarping arithmetic |
+| <img src="docs/screenshots/phase1c-06-multirate_CO-4_device-2406ERN9CI_2026-08-07.png" width="230"> | <img src="docs/screenshots/phase2-03-live-lowpass-1000Hz_device-2406ERN9CI_2026-08-07.png" width="230"> |
+| **Multirate** — decimation and interpolation, with the anti-alias filter as a switch | **Live Audio** — microphone spectrum, spectrogram, real-time FIR filtering |
+
+---
+
+### What makes this different from a plotting app
+
+Every DSP kernel was built the same way: a hand-computable case written and **observed failing** before the implementation existed, then cross-checked against an independently written implementation, then against MATLAB, then swept across N to confirm the error falls toward machine precision rather than sitting at a fixed value.
+
+That discipline caught things a plot never would:
+
+- Flipping the DFT's exponent sign — computing the inverse transform and calling it the forward one — was caught by **1 test out of 12**. Parseval, conjugate symmetry, linearity and every magnitude check all passed the broken code, because magnitude cannot see phase.
+- Deleting the FFT's bit-reversal was caught by **6 of 16**. A permutation conserves energy, so Parseval passed there too.
+- The Goertzel algorithm returned `e^{jωN}·X(ω)` — correct at every integer bin and wrong everywhere else. Seven bin tests and a DTMF detection test all passed before an off-bin case caught it.
+
+The full reasoning for each is in [`CONCEPTS.md`](CONCEPTS.md), and every error class is logged in [`MISTAKES.md`](MISTAKES.md).
+
+### Documentation
+
+| File | Contents |
+|---|---|
+| [`CONCEPTS.md`](CONCEPTS.md) | Every DSP and Android concept, including a walkthrough of this repo's own Android code |
+| [`DEMO.md`](DEMO.md) | An 8–10 minute demonstration script with the measured numbers |
+| [`PLAN.md`](PLAN.md) | The phase checklist, with a *done-when* condition per item |
+| [`MISTAKES.md`](MISTAKES.md) | Append-only log of every error class hit, and the rule derived from it |
+| This file | The complete project record, section 9 onward |
+
+---
+
+> **The rest of this file is a living record** of the project from start to finish — what was decided and why, what was built, what was verified, and what broke. Appended to at the end of every working session; nothing is removed.
+
+**Status:** All phases complete (0, 1, 2, 3). Verified on a Xiaomi 2406ERN9CI, Android 15.
+**Last updated:** 2026-08-08
 
 ---
 
