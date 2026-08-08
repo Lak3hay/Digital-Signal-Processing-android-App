@@ -12,7 +12,7 @@ captures/
 *.iml
 *.hprof
 
-# Signing — never commit keys
+# Signing â€” never commit keys
 *.jks
 *.keystore
 keystore.properties
@@ -36,5 +36,5 @@ Desktop.ini
 
 # NOTE: MATLAB golden-reference fixtures under
 # DspLab/app/src/test/resources/fixtures/ ARE tracked on purpose.
-# They are the verification evidence — regenerating them must be a
+# They are the verification evidence â€” regenerating them must be a
 # visible, reviewable change, never a silent one.
